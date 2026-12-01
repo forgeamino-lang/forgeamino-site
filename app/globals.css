@@ -58,3 +58,5 @@ html {
 body.theme-christmas { background: #fbf6ec }
 body.theme-christmas header.sticky { border-bottom: 3px solid #1f5e3a }
 .font-holiday { font-family: 'Playfair Display', Georgia, 'Times New Roman', serif }
+body.theme-christmas .news-popup-head { background: #b3121f }
+body.theme-christmas .news-popup-eyebrow { color: #f6e7c1 }

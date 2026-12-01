@@ -152,6 +152,14 @@ const c = normalizeCreditCode(params.get('credit') || sessionStorage.getItem('st
 if (c) setForm(f => ({ ...f, storeCreditCode: c }))
 }, [])
 
+// An email-tied promo (NEWS15) is re-checked when the email changes.
+useEffect(() => {
+if (!promoPreview?.email_bound || !form.promoCode.trim()) return
+const t = setTimeout(() => applyPromoCode(), 700)
+return () => clearTimeout(t)
+// eslint-disable-next-line react-hooks/exhaustive-deps
+}, [form.email])
+
 // Check first-order eligibility once email + street + ZIP are filled in
 // (phone used when present). Debounced; the orders API re-checks.
 useEffect(() => {
@@ -232,6 +240,13 @@ const firstOrderApplied = discountChoice === 'first_order'
 const codeDeclinedForFirst = firstOrderApplied && codeDiscountAmount > 0
 const codesApplied = discountChoice === 'code' || discountChoice === 'member'
 const promoLabel = promoPreview?.valid ? (promoPreview.code || form.promoCode.trim().toUpperCase()) : ''
+// An email-tied promo (e.g. NEWS15) that doesn't apply to this email yet.
+const promoBlocked = !!(promoPreview?.valid && promoPreview.is_promo && (promoPreview.whitelisted === false || promoPreview.already_used))
+const promoBlockedMsg = !promoBlocked ? '' : promoPreview.already_used
+  ? `You've already used ${promoLabel}. It works once per customer.`
+  : promoPreview.needs_email
+    ? `Enter your email above to use ${promoLabel}.`
+    : `${promoLabel} only works with the email that signed up for it.`
 const affLabel = affPreview?.valid ? (affPreview.code || form.affiliateCode.trim().toUpperCase()) : ''
 const typedCode = promoWins ? promoLabel : (affLabel || promoLabel)
 // Customer typed a code that carries a discount, and the multi-vial discount won.
@@ -850,7 +865,10 @@ ${promoLoading || !form.promoCode.trim()
 {promoLoading ? '…' : 'Apply'}
 </button>
 </div>
-{promoPreview?.valid && (
+{promoBlocked && (
+<p className="mt-1.5 text-xs text-amber-600">{promoBlockedMsg}</p>
+)}
+{promoPreview?.valid && !promoBlocked && (
 <p className="mt-1.5 text-xs font-semibold text-green-600">✓ {form.promoCode.trim().toUpperCase()} applied{promoDiscountAmount > 0 && promoWins && codesApplied ? ` — saving $${promoDiscountAmount.toFixed(2)}` : ''}</p>
 )}
 {promoPreview && !promoPreview.valid && form.promoCode.trim() && (
@@ -1028,7 +1046,7 @@ so we&apos;ve applied the multi-vial discount instead. Discounts don&apos;t stac
 Codes don&apos;t stack, so we&apos;ve applied {promoWins ? promoLabel : affLabel}, the bigger discount.{affLabel ? ` ${affLabel} still gets credit for this order.` : ''}
 </p>
 )}
-{promoPreview?.valid && promoDiscountAmount === 0 && (
+{promoPreview?.valid && !promoBlocked && promoDiscountAmount === 0 && (
 <div className="flex justify-between items-center text-sm text-green-700 font-medium">
 <span>{form.promoCode.trim().toUpperCase()} — applied</span>
 <span>✓</span>

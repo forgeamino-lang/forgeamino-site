@@ -1,4 +1,5 @@
 import { PRODUCTS } from '../lib/products'
+import { ISSUES } from '../lib/newsletterIssues'
 
 const BASE_URL = 'https://www.forgeamino.com'
 
@@ -22,6 +23,18 @@ export default function sitemap() {
               changeFrequency: 'weekly',
               priority: 0.7,
       },
+      {
+              url: `${BASE_URL}/newsletter`,
+              lastModified: new Date(),
+              changeFrequency: 'weekly',
+              priority: 0.6,
+      },
+      ...ISSUES.map(i => ({
+              url: `${BASE_URL}/newsletter/${i.slug}`,
+              lastModified: new Date(`${i.date}T12:00:00Z`),
+              changeFrequency: 'monthly',
+              priority: 0.5,
+      })),
       {
               url: `${BASE_URL}/contact`,
               lastModified: new Date(),

@@ -25,7 +25,7 @@ async function lookupAffiliate(code) {
 const supabase = createServerClient()
 const { data } = await supabase
 .from('affiliates')
-.select('code, name, discount_pct, discount_to_cost, discount_to_fixed_price, product_prices, email_whitelist, active, max_uses, expires_at, starts_at, is_promo')
+.select('code, name, discount_pct, discount_to_cost, discount_to_fixed_price, product_prices, email_whitelist, active, max_uses, expires_at, starts_at, is_promo, one_time_per_customer')
 .ilike('code', code)
 .eq('active', true)
 .maybeSingle()
@@ -52,6 +52,12 @@ return !isCodeLive(aff)
 }
 
 function isEmailAllowed(aff, email) {
+// A promo with a whitelist array (even an empty one, e.g. NEWS15 before
+// anyone signs up) only works for listed emails, matching the orders API.
+if (aff?.is_promo && Array.isArray(aff.email_whitelist)) {
+const e = (email || '').trim().toLowerCase()
+return !!e && aff.email_whitelist.map(s => String(s).toLowerCase()).includes(e)
+}
 if (!aff?.email_whitelist || !Array.isArray(aff.email_whitelist) || aff.email_whitelist.length === 0) {
 return true // no whitelist = open
 }
@@ -138,6 +144,10 @@ if (!aff) return NextResponse.json({ valid: false })
 if (isExpired(aff)) return NextResponse.json({ valid: false, error: 'code_expired' }, { headers: { 'Cache-Control': 'no-store' } })
 if (await isExhausted(aff)) return NextResponse.json({ valid: false, error: 'code_exhausted' }, { headers: { 'Cache-Control': 'no-store' } })
 
+// Promos tied to an email (whitelist or one use per customer) need the
+// checkout to re-check when the email changes.
+const email_bound = !!aff.is_promo && (Array.isArray(aff.email_whitelist) || !!aff.one_time_per_customer)
+
 if (!isEmailAllowed(aff, email)) {
 return NextResponse.json({
 valid: true,
@@ -147,7 +157,32 @@ name: aff.name,
 discount_pct: 0,
 discount_amount: 0,
 whitelisted: false,
+email_bound,
+needs_email: !email,
 }, { headers: { 'Cache-Control': 'no-store' } })
+}
+
+// One use per customer: already redeemed with this email (orders API skips it too).
+if (aff.is_promo && aff.one_time_per_customer && email) {
+const supabase = createServerClient()
+const { data: used } = await supabase
+.from('promo_code_redemptions')
+.select('id')
+.eq('promo_code', aff.code)
+.eq('customer_email', email)
+.maybeSingle()
+if (used) {
+return NextResponse.json({
+valid: true,
+code: aff.code,
+is_promo: true,
+name: aff.name,
+discount_pct: 0,
+discount_amount: 0,
+already_used: true,
+email_bound,
+}, { headers: { 'Cache-Control': 'no-store' } })
+}
 }
 
 // Whitelisted codes (e.g. OWNERS) are member pricing: exempt from the
@@ -210,6 +245,7 @@ name: aff.name,
 discount_pct: Number(aff.discount_pct || 0),
 whitelisted: true,
 member_pricing,
+email_bound,
 }, { headers: { 'Cache-Control': 'no-store' } })
 } catch (e) {
 return NextResponse.json({ valid: false, error: 'lookup_failed' }, { status: 500 })

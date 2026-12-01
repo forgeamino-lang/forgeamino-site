@@ -8,6 +8,8 @@ import AgeGate from '../components/AgeGate'
 import { Analytics } from '@vercel/analytics/next'
 import AffiliateTracker from '../components/AffiliateTracker'
 import HolidayBanner from '../components/HolidayBanner'
+import NewsletterPopup from '../components/NewsletterPopup'
+import NewsletterSignup from '../components/NewsletterSignup'
 import { ChristmasLights, ChristmasShippingBar } from '../components/ChristmasArt'
 import { getSiteThemeRaw } from '../lib/siteConfig'
 import { parseSiteTheme } from '../lib/siteTheme'
@@ -176,6 +178,12 @@ export default async function RootLayout({ children }) {
                 {christmas && (
                   <p className="font-holiday text-[#f6e7c1] text-xl mb-6">Happy Holidays from Forge Amino</p>
                 )}
+                <div className="max-w-xl mx-auto mb-10 pb-10 border-b border-white/10 text-left sm:text-center">
+                  <p className="text-[11px] font-bold tracking-[0.25em] uppercase text-[#4fc3f7]">The Research Brief</p>
+                  <p className="text-lg font-bold mt-1">Free weekly peptide research, plus 15% off one order</p>
+                  <div className="mt-4"><NewsletterSignup source="footer" variant="dark" /></div>
+                  <Link href="/newsletter" className="inline-block mt-3 text-xs text-gray-400 hover:text-[#4fc3f7] underline underline-offset-2">Read past issues</Link>
+                </div>
                 <p className="font-bold tracking-widest text-lg mb-1">FORGE AMINO</p>
                 <p className="text-[#4fc3f7] text-xs tracking-widest mb-8">RESEARCH PEPTIDES</p>
                 <div className="space-y-4 mb-8">
@@ -193,6 +201,9 @@ export default async function RootLayout({ children }) {
                   <Link href="/lab-results" className="text-gray-400 hover:text-[#4fc3f7] text-xs tracking-wide transition-colors">
                     Lab Results
                   </Link>
+                  <Link href="/newsletter" className="text-gray-400 hover:text-[#4fc3f7] text-xs tracking-wide transition-colors">
+                    Newsletter
+                  </Link>
                   <Link href="/disclaimers" className="text-gray-400 hover:text-[#4fc3f7] text-xs tracking-wide transition-colors">
                     Disclaimers
                   </Link>
@@ -206,6 +217,7 @@ export default async function RootLayout({ children }) {
                 <p className="text-gray-600 text-xs">© {new Date().getFullYear()} Forge Amino. All rights reserved.</p>
               </div>
             </footer>
+            <NewsletterPopup />
             <Toaster position="bottom-right" />
           </CartProvider>
           <Analytics />
