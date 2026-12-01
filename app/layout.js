@@ -8,6 +8,9 @@ import AgeGate from '../components/AgeGate'
 import { Analytics } from '@vercel/analytics/next'
 import AffiliateTracker from '../components/AffiliateTracker'
 import HolidayBanner from '../components/HolidayBanner'
+import { ChristmasLights, ChristmasShippingBar } from '../components/ChristmasArt'
+import { getSiteThemeRaw } from '../lib/siteConfig'
+import { parseSiteTheme } from '../lib/siteTheme'
 import Script from 'next/script'
 
 const BASE_URL = 'https://www.forgeamino.com'
@@ -122,7 +125,12 @@ const TRYBE_PIXEL_SNIPPET = `
 })(window, document, 'px_cef586bf1865', 'f75dc740-f16b-44f8-adf5-9afa6866c60b', 'https://track.forgeamino.com', 'CUSTOM', 'false');
 `
 
-export default function RootLayout({ children }) {
+// Re-render at most every 60 seconds so the seasonal theme (site_config
+// site_theme) goes up and comes down on schedule without a deploy.
+export const revalidate = 60
+
+export default async function RootLayout({ children }) {
+  const christmas = parseSiteTheme(await getSiteThemeRaw()) === 'christmas'
   return (
     <ClerkProvider>
       <html lang="en">
@@ -144,18 +152,30 @@ export default function RootLayout({ children }) {
           <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ORG_JSON_LD) }} />
           {/* Trybe Attribution Pixel (Custom Domain) */}
           <script dangerouslySetInnerHTML={{ __html: TRYBE_PIXEL_SNIPPET }} />
+          {christmas && (
+            <>
+              <link rel="preconnect" href="https://fonts.googleapis.com" />
+              <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+              <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap" />
+            </>
+          )}
         </head>
-        <body>
+        <body className={christmas ? 'theme-christmas' : undefined}>
           <AgeGate />
           <AffiliateTracker />
 <CartProvider>
+            {christmas && <ChristmasLights />}
+            {christmas && <ChristmasShippingBar />}
             <HolidayBanner />
             <Header />
             <main className="min-h-screen">
               {children}
             </main>
-            <footer className="bg-[#0d1b2a] text-white py-12">
+            <footer className={`${christmas ? 'bg-[#0f2e1d]' : 'bg-[#0d1b2a]'} text-white py-12`}>
               <div className="max-w-4xl mx-auto px-6 text-center">
+                {christmas && (
+                  <p className="font-holiday text-[#f6e7c1] text-xl mb-6">Happy Holidays from Forge Amino</p>
+                )}
                 <p className="font-bold tracking-widest text-lg mb-1">FORGE AMINO</p>
                 <p className="text-[#4fc3f7] text-xs tracking-widest mb-8">RESEARCH PEPTIDES</p>
                 <div className="space-y-4 mb-8">

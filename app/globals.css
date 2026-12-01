@@ -46,3 +46,15 @@ html {
 /* Harvest → Frost sale theme (components/HarvestArt.js) */
 @keyframes harvest-drift { 0%,100% { transform: translate(0,-8px) rotate(0) } 50% { transform: translate(10px,6px) rotate(25deg) } }
 @keyframes harvest-peek { 0%,70%,100% { transform: translateY(0) } 80% { transform: translateY(-10px) } 90% { transform: translateY(0) } }
+
+/* Classic Christmas site theme (components/ChristmasArt.js, site_config site_theme) */
+@keyframes xmas-twinkle { 0%,100% { opacity: 1; filter: brightness(1.15) } 50% { opacity: .35; filter: brightness(.7) } }
+@keyframes xmas-fall { 0% { transform: translateY(-20px) } 100% { transform: translateY(720px) } }
+@keyframes xmas-swing { 0%,100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) } }
+.xmas-bulb { animation: xmas-twinkle 1.6s ease-in-out infinite }
+.xmas-flake { position: absolute; top: 0; border-radius: 50%; background: #fff; animation: xmas-fall linear infinite }
+.xmas-swing { animation: xmas-swing 5s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) { .xmas-bulb, .xmas-flake, .xmas-swing { animation: none } }
+body.theme-christmas { background: #fbf6ec }
+body.theme-christmas header.sticky { border-bottom: 3px solid #1f5e3a }
+.font-holiday { font-family: 'Playfair Display', Georgia, 'Times New Roman', serif }

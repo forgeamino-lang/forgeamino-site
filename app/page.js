@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import { getHolidayOfferRaw } from '../lib/siteConfig'
+import { getHolidayOfferRaw, getSiteThemeRaw } from '../lib/siteConfig'
+import { parseSiteTheme } from '../lib/siteTheme'
+import { Snowfall, Ornaments, GiftRibbon } from '../components/ChristmasArt'
 import { buildOffers, parseHolidayOffer } from '../lib/offers'
 import OffersCarousel from '../components/OffersCarousel'
 import ProductCard from '../components/ProductCard'
@@ -37,6 +39,7 @@ export const metadata = {
 
 export default async function Home() {
   const holiday = parseHolidayOffer(await getHolidayOfferRaw())
+  const christmas = parseSiteTheme(await getSiteThemeRaw()) === 'christmas'
   const offers = buildOffers(holiday)
   const saleChip = holiday?.tone === 'harvest' && holiday.code && holiday.pct
     ? `${Math.round(holiday.pct * 100)}% Off · ${holiday.code}` : null
@@ -46,6 +49,44 @@ export default async function Home() {
   return (
     <div>
       {/* ── HERO ── */}
+      {christmas ? (
+        <section className="relative min-h-[56vh] pb-20 sm:pb-24 flex items-center overflow-hidden bg-[radial-gradient(circle_at_80%_40%,#d01f2e_0,#b3121f_45%,#8c0d18_100%)]">
+          <Snowfall />
+          <div className="relative z-10 max-w-6xl mx-auto px-5 sm:px-8 pt-12 pb-6 sm:pt-14 sm:pb-4 w-full flex items-center justify-between gap-10">
+            <div className="max-w-xl text-white">
+              <div className="flex flex-wrap gap-2 mb-5">
+                {['Third Party Lab Tested', 'Fast Shipping', 'Free Shipping on $250+'].map((badge) => (
+                  <span key={badge} className="border border-white/70 text-white text-xs font-semibold tracking-wide px-3 py-1.5 rounded-full whitespace-nowrap">
+                    {badge}
+                  </span>
+                ))}
+                {saleChip && (
+                  <span className="bg-white text-[#b3121f] text-xs font-bold tracking-wide px-3 py-1.5 rounded-full whitespace-nowrap">{saleChip}</span>
+                )}
+              </div>
+              <span className="inline-block bg-[#0f2e1d] text-[#f6e7c1] text-[11px] sm:text-xs font-bold tracking-[0.16em] px-3 py-1.5 rounded">
+                THE HOLIDAY LAB IS OPEN
+              </span>
+              <h1 className="font-holiday text-4xl sm:text-5xl md:text-6xl font-bold leading-[1.08] mt-4 mb-4">
+                Your Source For High Quality Research Peptides
+              </h1>
+              <p className="text-[#fde8e8] text-sm sm:text-lg max-w-lg mb-8 leading-relaxed">
+                Every compound independently tested in a US laboratory, 99%+ purity verified, with a QR-linked COA on every vial.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Link href="/shop" className="bg-white hover:bg-[#fdf1f1] text-[#b3121f] font-bold px-8 py-3.5 rounded-full text-sm tracking-widest uppercase transition-colors">
+                  Shop Now
+                </Link>
+                <Link href="/lab-results" className="border-2 border-white text-white hover:bg-white/10 font-bold px-7 py-3 rounded-full text-sm tracking-widest uppercase transition-colors">
+                  See Lab Results
+                </Link>
+              </div>
+            </div>
+            <Ornaments className="hidden lg:block w-[300px] h-[320px] shrink-0 drop-shadow-[0_10px_18px_rgba(0,0,0,0.35)]" />
+          </div>
+        </section>
+      ) : (
+        <>
       <section className="relative min-h-[56vh] pb-20 sm:pb-24 flex items-center overflow-hidden">
         {/* Background image — served locally to avoid hotlink blocking */}
         <div className="absolute inset-0 z-0">
@@ -110,6 +151,9 @@ export default async function Home() {
         </div>
       </section>
 
+        </>
+      )}
+
       {/* ── OFFERS CAROUSEL (overlaps the bottom of the hero) ── */}
       <OffersCarousel slides={offers} />
 
@@ -118,9 +162,13 @@ export default async function Home() {
         <section className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
           <div className="flex items-end justify-between gap-4 mb-8 pb-4 border-b border-gray-200">
             <div>
-              <h2 className="text-2xl sm:text-3xl font-black text-[#0d1b2a] uppercase tracking-tight">
-                Best Sellers
-              </h2>
+              {christmas ? (
+                <h2 className="font-holiday text-3xl sm:text-4xl font-bold text-[#0f2e1d]">Holiday Best Sellers</h2>
+              ) : (
+                <h2 className="text-2xl sm:text-3xl font-black text-[#0d1b2a] uppercase tracking-tight">
+                  Best Sellers
+                </h2>
+              )}
               <p className="text-sm text-gray-500 mt-1">
                 Our most-ordered research peptides, each with batch COAs in our{' '}
                 <Link href="/lab-results" className="text-[#2196f3] hover:underline">lab results library</Link>.
@@ -128,13 +176,18 @@ export default async function Home() {
             </div>
             <Link
               href="/shop"
-              className="shrink-0 text-xs font-bold tracking-widest uppercase text-[#2196f3] hover:text-[#1976d2]"
+              className={`shrink-0 text-xs font-bold tracking-widest uppercase ${christmas ? 'text-[#b3121f] hover:text-[#8c0d18]' : 'text-[#2196f3] hover:text-[#1976d2]'}`}
             >
               View all &rarr;
             </Link>
           </div>
           <div className="product-grid">
-            {bestSellers.map(product => (
+            {bestSellers.map(product => christmas ? (
+              <div key={product.id} className="relative">
+                <GiftRibbon />
+                <ProductCard product={product} />
+              </div>
+            ) : (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
