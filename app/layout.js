@@ -16,6 +16,7 @@ import { parseSiteTheme } from '../lib/siteTheme'
 import Script from 'next/script'
 
 const BASE_URL = 'https://www.forgeamino.com'
+const INSTAGRAM_URL = 'https://www.instagram.com/forgeamino/'
 
 export const metadata = {
   metadataBase: new URL(BASE_URL),
@@ -101,6 +102,7 @@ const ORG_JSON_LD = {
       name: 'Forge Amino',
       url: BASE_URL,
       logo: `${BASE_URL}/forge-amino-logo.png`,
+      sameAs: [INSTAGRAM_URL],
       description: 'US-based supplier of research peptides, each batch independently third-party tested in a US laboratory with a published Certificate of Analysis.',
     },
     {
@@ -214,6 +216,20 @@ export default async function RootLayout({ children }) {
                     Terms of Use
                   </Link>
                 </div>
+                <a
+                  href={INSTAGRAM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Forge Amino on Instagram"
+                  className="inline-flex items-center gap-2 mb-6 text-gray-300 hover:text-[#4fc3f7] text-xs font-semibold tracking-widest uppercase transition-colors"
+                >
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="2" y="2" width="20" height="20" rx="5" />
+                    <circle cx="12" cy="12" r="4" />
+                    <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+                  </svg>
+                  @forgeamino
+                </a>
                 <p className="text-gray-600 text-xs">© {new Date().getFullYear()} Forge Amino. All rights reserved.</p>
               </div>
             </footer>
