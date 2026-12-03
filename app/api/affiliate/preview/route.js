@@ -3,6 +3,7 @@ import { createServerClient } from '../../../../lib/supabase'
 import { getAccessToken, fetchQboItems } from '../../../../lib/quickbooks'
 import { getProductBySlug } from '../../../../lib/products'
 import { isCodeLive } from '../../../../lib/promoCodes'
+import { qualifiesForOwnersComp, ownersCompValue } from '../../../../lib/ownersComp'
 
 // /api/affiliate/preview
 //
@@ -25,7 +26,7 @@ async function lookupAffiliate(code) {
 const supabase = createServerClient()
 const { data } = await supabase
 .from('affiliates')
-.select('code, name, discount_pct, discount_to_cost, discount_to_fixed_price, product_prices, email_whitelist, active, max_uses, expires_at, starts_at, is_promo, one_time_per_customer')
+.select('code, name, discount_pct, discount_to_cost, discount_to_fixed_price, product_prices, email_whitelist, comp_orders, active, max_uses, expires_at, starts_at, is_promo, one_time_per_customer')
 .ilike('code', code)
 .eq('active', true)
 .maybeSingle()
@@ -122,7 +123,7 @@ is_promo: !!aff.is_promo,
 name: aff.name,
 discount_pct: Number(aff.discount_pct || 0),
 requires_email_whitelist: Array.isArray(aff.email_whitelist) && aff.email_whitelist.length > 0,
-requires_cart_for_preview: !!(aff.discount_to_cost || aff.discount_to_fixed_price),
+requires_cart_for_preview: !!(aff.discount_to_cost || aff.discount_to_fixed_price || aff.comp_orders),
 }, { headers: { 'Cache-Control': 'no-store' } })
 } catch {
 return NextResponse.json({ valid: false, error: 'lookup_failed' }, { status: 500 })
@@ -188,6 +189,26 @@ email_bound,
 // Whitelisted codes (e.g. OWNERS) are member pricing: exempt from the
 // multi-vial no-stacking comparison (see lib/bulkDiscount.js).
 const member_pricing = Array.isArray(aff.email_whitelist) && aff.email_whitelist.length > 0
+
+// Owners orders (OWNERS): the whole order is free for whitelisted emails —
+// the discount is the full retail subtotal and shipping is waived.
+if (qualifiesForOwnersComp(aff, email)) {
+const priced = line_items.map(li => {
+const cat = li.slug ? getProductBySlug(li.slug) : null
+return { price: Number(cat?.price ?? li.price ?? 0), quantity: Number(li.quantity || 0) }
+})
+return NextResponse.json({
+valid: true,
+code: aff.code,
+is_promo: !!aff.is_promo,
+name: aff.name,
+owners_comp: true,
+requires_cart_for_preview: !line_items.length,
+discount_amount: ownersCompValue(priced),
+whitelisted: true,
+member_pricing: true,
+}, { headers: { 'Cache-Control': 'no-store' } })
+}
 
 if (aff.discount_to_cost) {
 if (!line_items.length) {

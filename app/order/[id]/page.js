@@ -1,6 +1,7 @@
 import { createServerClient } from '../../../lib/supabase'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
+import { isOwnersCompOrder, OWNERS_COMP_LABEL } from '../../../lib/ownersComp'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,6 +21,7 @@ export default async function OrderConfirmationPage({ params }) {
 
   const firstName = order.customer_name.split(' ')[0]
   const isLutAch = order.payment_method === 'lut_ach'
+  const isOwners = isOwnersCompOrder(order)
   const subtotal = order.shipping_address.subtotal ?? order.total
   const taxAmount = order.shipping_address.tax_amount ?? 0
   const taxRate = order.shipping_address.tax_rate ?? 0
@@ -36,7 +38,7 @@ export default async function OrderConfirmationPage({ params }) {
           <span className="text-green-600 text-3xl">✓</span>
         </div>
         <h1 className="text-2xl font-bold text-[#0d1b2a] tracking-wide mb-2">Order Received, {firstName}!</h1>
-        <p className="text-gray-500">Check your email at <strong>{order.customer_email}</strong> for a copy of {isLutAch ? 'your receipt' : 'these instructions'}.</p>
+        <p className="text-gray-500">Check your email at <strong>{order.customer_email}</strong> for a copy of {(isLutAch || isOwners) ? 'your receipt' : 'these instructions'}.</p>
       </div>
 
       {/* Order number */}
@@ -47,7 +49,16 @@ export default async function OrderConfirmationPage({ params }) {
       </div>
 
       {/* PAYMENT INSTRUCTIONS / CONFIRMATION — email callout */}
-      {isLutAch ? (
+      {isOwners ? (
+        <div className="bg-white rounded-xl border-2 border-green-500 shadow-sm mb-6 overflow-hidden">
+          <div className="bg-green-500 px-6 py-3">
+            <p className="font-bold text-white text-sm tracking-wide">✓ {OWNERS_COMP_LABEL}</p>
+          </div>
+          <div className="p-6">
+            <p className="text-sm text-gray-600">Nothing to pay — products, tax and shipping are $0 on owners orders.</p>
+          </div>
+        </div>
+      ) : isLutAch ? (
         <div className="bg-white rounded-xl border-2 border-green-500 shadow-sm mb-6 overflow-hidden">
           <div className="bg-green-500 px-6 py-3">
             <p className="font-bold text-white text-sm tracking-wide">✓ Payment Received</p>
@@ -105,6 +116,12 @@ export default async function OrderConfirmationPage({ params }) {
           ))}
         </div>
         <div className="border-t pt-3 space-y-2">
+          {isOwners && (
+            <div className="flex justify-between text-sm text-green-700 font-medium">
+              <span>{OWNERS_COMP_LABEL}</span>
+              <span>−${Number(order.owners_comp_value ?? order.shipping_address.subtotal_before_discount ?? 0).toFixed(2)}</span>
+            </div>
+          )}
           <div className="flex justify-between text-sm text-gray-500">
             <span>Subtotal</span>
             <span>${subtotal.toFixed(2)}</span>
@@ -148,7 +165,11 @@ export default async function OrderConfirmationPage({ params }) {
       <div className="bg-gray-50 rounded-xl p-6 mb-8">
         <h2 className="font-bold text-[#0d1b2a] text-sm tracking-widest uppercase mb-4">What Happens Next</h2>
         <ol className="space-y-3">
-          {(isLutAch ? [
+          {(isOwners ? [
+            'No payment needed — this is an owners order',
+            'We prepare your order for shipment',
+            'Your order ships within 1–2 business days — you\'ll get a tracking number by email',
+          ] : isLutAch ? [
             'Your ACH payment has already been processed — no action needed',
             'We prepare your order for shipment',
             'Your order ships within 1–2 business days — you\'ll get a tracking number by email',
