@@ -14,6 +14,7 @@ import { chargeLutTransaction } from '../../../lib/lut'
 import { isCodeLive, combineCodeDiscounts } from '../../../lib/promoCodes'
 import { submitOrderToTrybe, getTrybeVisitorId } from '../../../lib/trybe'
 import { syncOrderToKlaviyo } from '../../../lib/klaviyo'
+import { qualifiesForOwnersComp, OWNERS_COMP_PAYMENT_METHOD, OWNERS_COMP_LABEL } from '../../../lib/ownersComp'
 
 export async function POST(request) {
 // Set once a store credit is claimed; cleared once the order is saved. The
@@ -197,11 +198,11 @@ if (_typed_override.length > 0) {
 try {
 const { data: _override_aff } = await supabase
 .from('affiliates')
-.select('email_whitelist, discount_to_cost')
+.select('email_whitelist, discount_to_cost, comp_orders')
 .ilike('code', _typed_override)
 .eq('active', true)
 .maybeSingle()
-if (_override_aff?.discount_to_cost && Array.isArray(_override_aff.email_whitelist)) {
+if ((_override_aff?.discount_to_cost || _override_aff?.comp_orders) && Array.isArray(_override_aff.email_whitelist)) {
 const _wl = _override_aff.email_whitelist.map(s => String(s).toLowerCase())
 if (email_lower && _wl.includes(email_lower)) {
 // Whitelisted cost-pricing member — clear sticky lock; Step 2 handles it
@@ -224,6 +225,7 @@ let form_discount_to_cost = false
 let form_discount_to_fixed_price = false
 let form_product_prices = null
 let form_email_whitelist = null
+let form_comp_orders = false
 if (attribution_source === 'none' && typeof affiliate_code === 'string') {
 const trimmed = affiliate_code.trim()
 if (trimmed.length > 0) {
@@ -231,7 +233,7 @@ affiliate_code_clean = trimmed
 try {
 const { data: aff } = await supabase
 .from('affiliates')
-.select('id, code, discount_pct, discount_to_cost, discount_to_fixed_price, product_prices, email_whitelist, starts_at, expires_at, is_promo')
+.select('id, code, discount_pct, discount_to_cost, discount_to_fixed_price, product_prices, email_whitelist, comp_orders, starts_at, expires_at, is_promo')
 .ilike('code', trimmed)
 .eq('active', true)
 .maybeSingle()
@@ -245,6 +247,7 @@ form_discount_to_cost = !!aff.discount_to_cost
 form_discount_to_fixed_price = !!aff.discount_to_fixed_price
 form_product_prices = aff.product_prices || null
 form_email_whitelist = Array.isArray(aff.email_whitelist) ? aff.email_whitelist.map(s => String(s).toLowerCase()) : null
+form_comp_orders = !!aff.comp_orders
 }
 } catch (lookupErr) {
 console.error('Affiliate lookup failed:', lookupErr)
@@ -260,7 +263,7 @@ if (attribution_source === 'locked' && affiliate_id) {
 try {
 const { data: aff } = await supabase
 .from('affiliates')
-.select('discount_pct, discount_to_cost, discount_to_fixed_price, product_prices, email_whitelist')
+.select('discount_pct, discount_to_cost, discount_to_fixed_price, product_prices, email_whitelist, comp_orders')
 .eq('id', affiliate_id)
 .maybeSingle()
 if (aff) {
@@ -271,6 +274,7 @@ form_product_prices = aff.product_prices || null
 form_email_whitelist = Array.isArray(aff.email_whitelist)
 ? aff.email_whitelist.map(v => String(v).toLowerCase())
 : null
+form_comp_orders = !!aff.comp_orders
 }
 } catch (e) {
 console.error('Sticky-locked affiliate discount lookup failed:', e?.message || e)
@@ -293,7 +297,7 @@ if (attribution_source === 'locked' && !form_code_typed_matches && form_typed_ra
 try {
 const { data: typed_aff } = await supabase
 .from('affiliates')
-.select('discount_pct, discount_to_cost, discount_to_fixed_price, product_prices, email_whitelist, starts_at, expires_at, is_promo')
+.select('discount_pct, discount_to_cost, discount_to_fixed_price, product_prices, email_whitelist, comp_orders, starts_at, expires_at, is_promo')
 .ilike('code', form_typed_raw)
 .eq('active', true)
 .maybeSingle()
@@ -307,6 +311,7 @@ form_product_prices = typed_aff.product_prices || null
 form_email_whitelist = Array.isArray(typed_aff.email_whitelist)
 ? typed_aff.email_whitelist.map(s => String(s).toLowerCase())
 : null
+form_comp_orders = !!typed_aff.comp_orders
 }
 } catch (e) {
 console.error('Typed code discount fallback lookup failed:', e?.message || e)
@@ -327,14 +332,25 @@ let server_subtotal_before_discount = server_subtotal
 let final_subtotal = server_subtotal
 let final_tax_amount = server_tax_amount
 let final_total = server_total
+// Owners orders (comp_orders codes, i.e. OWNERS): the whole order is free —
+// product, tax and shipping — for the whitelisted owner emails only. The
+// retail value is recorded on the order for the monthly owners report
+// (lib/ownersComp.js). Promo codes and store credit are ignored so they
+// aren't used up on a $0 order.
+let owners_comp = false
 
 if (form_typed_raw.length > 0) {
 const whitelist_ok = !form_email_whitelist || (email_lower && form_email_whitelist.includes(email_lower))
 
-// Cost-based discount (OWNERS): pay QBO PurchaseCost instead of retail.
+if (qualifiesForOwnersComp({ comp_orders: form_comp_orders, email_whitelist: form_email_whitelist }, email_lower)) {
+owners_comp = true
+server_discount_amount = server_subtotal
+}
+
+// Cost-based discount: pay QBO PurchaseCost instead of retail.
 // Sum per-line (qty * (price - cost)), clamped to >= 0. Items without
 // a positive cost contribute 0 (no discount on that line).
-if (whitelist_ok && form_discount_to_cost) {
+else if (whitelist_ok && form_discount_to_cost) {
 try {
 const { getAccessToken, fetchQboItems } = await import('../../../lib/quickbooks')
 const realmId = process.env.QBO_REALM_ID
@@ -405,7 +421,7 @@ let promo_affiliated_with = null
 let promo_discount_applied = false
 let promo_beat_affiliate_discount = false
 let effective_promo_raw = typeof promo_code === 'string' ? promo_code.trim() : ''
-if (!effective_promo_raw && affiliate_code_clean) {
+if (!effective_promo_raw && affiliate_code_clean && !owners_comp) {
 try {
 const { data: linked } = await supabase
 .from('affiliates')
@@ -421,7 +437,7 @@ console.error('Linked promo code lookup failed:', linkedPromoErr)
 }
 }
 {
-const promo_raw = effective_promo_raw
+const promo_raw = owners_comp ? '' : effective_promo_raw
 if (promo_raw.length > 0) {
 try {
 const { data: promo } = await supabase
@@ -567,7 +583,7 @@ Sentry.captureException(releaseErr, { extra: { credit_code_clean, order_number }
 }
 }
 releaseOnFailure = releaseStoreCredit
-if (credit_code_clean) {
+if (credit_code_clean && !owners_comp) {
 const { data: credit_row } = await supabase
 .from('store_credits')
 .select('code, customer_email, amount, min_order, active, expires_at, redeemed_at')
@@ -602,6 +618,19 @@ final_total = Number((final_subtotal + final_tax_amount + server_shipping_amount
 }
 }
 
+// ── Owners order: nothing to pay, nothing to ship-charge ─────────────
+let final_shipping_amount = server_shipping_amount
+let effective_payment_method = payment_method
+if (owners_comp) {
+final_subtotal = 0
+final_tax_amount = 0
+final_shipping_amount = 0
+final_total = 0
+effective_payment_method = OWNERS_COMP_PAYMENT_METHOD
+discount_source = 'owners_comp'
+discount_label = OWNERS_COMP_LABEL
+}
+
 const discount_meta = {
 discount_source,
 ...(discount_label ? { discount_label } : {}),
@@ -609,6 +638,7 @@ discount_source,
 ...(code_discount_declined > 0 ? { code_discount_declined } : {}),
 ...(first_order_eligible ? { first_order_eligible: true, first_order_discount_available: first_order_amount } : {}),
 ...(store_credit_claimed ? { store_credit_code: credit_code_clean, store_credit_amount } : {}),
+...(owners_comp ? { owners_comp: true, owners_comp_shipping_waived: server_shipping_amount } : {}),
 }
 
 // ── Charge via Lut Turbo (ACH / Pay by Bank), if that's the chosen method ──
@@ -617,7 +647,7 @@ discount_source,
 // failed charge must never leave a phantom paid-looking order behind.
 let lut_transaction_id = null
 let ach_fee_amount = 0
-if (payment_method === 'lut_ach') {
+if (effective_payment_method === 'lut_ach') {
 if (!lut_cart_id || !lut_pay_token || !lut_merchant_id) {
 await releaseStoreCredit()
 return NextResponse.json({ error: 'Missing bank payment details — please link your bank account again.' }, { status: 400 })
@@ -664,20 +694,22 @@ subtotal: final_subtotal,
 tax_amount: final_tax_amount,
 discount_amount: server_discount_amount,
 subtotal_before_discount: server_subtotal_before_discount,
+shipping_amount: final_shipping_amount,
 ...discount_meta,
-...(payment_method === 'lut_ach' ? { ach_fee_amount } : {}),
+...(effective_payment_method === 'lut_ach' ? { ach_fee_amount } : {}),
 },
-payment_method,
+payment_method: effective_payment_method,
 line_items: validated_line_items,
 total: final_total,
-payment_status: payment_method === 'lut_ach' ? 'paid' : 'pending',
+payment_status: (effective_payment_method === 'lut_ach' || owners_comp) ? 'paid' : 'pending',
 fulfillment_status: 'pending',
 affiliate_code: affiliate_code_clean,
 affiliate_id,
 discount_amount: server_discount_amount,
 subtotal_before_discount: server_subtotal_before_discount,
 ...(promo_code_clean ? { promo_code: promo_code_clean } : {}),
-...(payment_method === 'lut_ach' ? {
+...(owners_comp ? { owners_comp_value: server_subtotal } : {}),
+...(effective_payment_method === 'lut_ach' ? {
 lut_transaction_id,
 lut_cart_id,
 ach_account_last4: ach_account_last4 || null,
@@ -800,16 +832,17 @@ subtotal: final_subtotal,
 tax_amount: final_tax_amount,
 discount_amount: server_discount_amount,
 subtotal_before_discount: server_subtotal_before_discount,
+shipping_amount: final_shipping_amount,
 ...discount_meta,
-...(payment_method === 'lut_ach' ? { ach_fee_amount } : {}),
+...(effective_payment_method === 'lut_ach' ? { ach_fee_amount } : {}),
 },
-payment_method,
+payment_method: effective_payment_method,
 line_items: validated_line_items,
 subtotal: final_subtotal,
 tax_amount: final_tax_amount,
 tax_rate: trusted_tax_rate,
 shipping_method: trusted_shipping_method,
-shipping_amount: server_shipping_amount,
+shipping_amount: final_shipping_amount,
 total: final_total,
 ach_fee_amount,
 affiliate_code: affiliate_code_clean,
