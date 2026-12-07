@@ -48,6 +48,22 @@ function deliverOrShip(o) {
   const m = o.shipping_address?.shipping_method
   return m === 'local_delivery' || m === 'local' ? 'Deliver' : 'Ship'
 }
+// US numbers (10 digits, or 11 starting with 1) display as (405) 555-1234;
+// anything else is shown exactly as the customer typed it.
+function phoneDigits(raw) {
+  const d = String(raw || '').replace(/\D/g, '')
+  return d.length === 11 && d.startsWith('1') ? d.slice(1) : d
+}
+function formatPhone(raw) {
+  const d = phoneDigits(raw)
+  return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : String(raw || '').trim()
+}
+function telHref(raw) {
+  const d = phoneDigits(raw)
+  if (d.length === 10) return `tel:+1${d}`
+  const all = String(raw || '').replace(/[^\d+]/g, '')
+  return all.replace(/\D/g, '').length >= 7 ? `tel:${all}` : ''
+}
 
 export default function FulfillmentPage() {
   const [adminKey, setAdminKey]   = useState('')
@@ -476,6 +492,7 @@ export default function FulfillmentPage() {
               <th className="px-3 py-3 text-xs font-bold text-gray-500 uppercase tracking-wide">Invoice</th>
               <th className="px-3 py-3 text-xs font-bold text-gray-500 uppercase tracking-wide">Customer</th>
               <th className="px-3 py-3 text-xs font-bold text-gray-500 uppercase tracking-wide">Email</th>
+              <th className="px-3 py-3 text-xs font-bold text-gray-500 uppercase tracking-wide">Phone</th>
               <th className="px-3 py-3 text-xs font-bold text-gray-500 uppercase tracking-wide">Items</th>
               <th className="px-3 py-3 text-xs font-bold text-gray-500 uppercase tracking-wide text-right">Total</th>
               <th className="px-3 py-3 text-xs font-bold text-gray-500 uppercase tracking-wide">Type</th>
@@ -487,7 +504,7 @@ export default function FulfillmentPage() {
           </thead>
           <tbody>
             {filtered.length === 0 && (
-              <tr><td colSpan={13} className="text-center py-12 text-gray-400 text-sm">No orders match this filter</td></tr>
+              <tr><td colSpan={14} className="text-center py-12 text-gray-400 text-sm">No orders match this filter</td></tr>
             )}
             {filtered.map(order => {
               const saving = savingIds.has(order.id)
@@ -520,10 +537,9 @@ export default function FulfillmentPage() {
                   </td>
                   <td className="px-3 py-2">
                     <p className="font-medium text-[#0d1b2a]">{order.customer_name}</p>
-                    <p className="text-[11px] text-gray-500">
-                      {order.customer_phone || ''}
-                      {order.shipping_address?.state ? ` · ${order.shipping_address.state}` : ''}
-                    </p>
+                    {order.shipping_address?.state && (
+                      <p className="text-[11px] text-gray-500">{order.shipping_address.state}</p>
+                    )}
                     {order.customer_dob && (
                       <p className="text-[11px] text-gray-500">
                         DOB: {new Date(order.customer_dob + 'T00:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC' })}
@@ -537,6 +553,18 @@ export default function FulfillmentPage() {
                         className="text-[#2196f3] hover:underline break-all"
                       >
                         {order.customer_email}
+                      </a>
+                    ) : (
+                      <span className="text-gray-300">—</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-xs text-gray-700 whitespace-nowrap">
+                    {telHref(order.customer_phone) ? (
+                      <a
+                        href={telHref(order.customer_phone)}
+                        className="text-[#2196f3] hover:underline tabular-nums"
+                      >
+                        {formatPhone(order.customer_phone)}
                       </a>
                     ) : (
                       <span className="text-gray-300">—</span>
