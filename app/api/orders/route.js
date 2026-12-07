@@ -6,6 +6,7 @@ import { broadcastOrderNotification } from '../../../lib/pushNotify'
 import { requireAdmin } from '../../../lib/adminAuth'
 import * as Sentry from '@sentry/nextjs'
 import { validateLineItems, computeOrderTotals, requiresDateOfBirth, validateDateOfBirth } from '../../../lib/orderValidation'
+import { collectsTaxIn } from '../../../lib/tax'
 import { computeBulkDiscount, chooseDiscount, BULK_DISCOUNT_LABEL } from '../../../lib/bulkDiscount'
 import { normalizeCreditCode, evaluateStoreCredit } from '../../../lib/storeCredit'
 import { isFirstOrder, firstOrderAmount, FIRST_ORDER_LABEL } from '../../../lib/firstOrder'
@@ -81,7 +82,13 @@ tax_amount: server_tax_amount,
 shipping_method: trusted_shipping_method,
 shipping_amount: server_shipping_amount,
 total: server_total,
-} = computeOrderTotals(validated_line_items, tax_rate, shipping_method)
+} = computeOrderTotals(
+validated_line_items,
+// Only collect tax for states in TAX_COLLECTION_STATES (lib/tax.js),
+// even if a stale or tampered client sends a rate for another state.
+collectsTaxIn(shipping_address?.state) ? tax_rate : 0,
+shipping_method,
+)
 
 // Warn loudly if client-computed totals diverged by more than 1¢.
 const client_total = Number(total)

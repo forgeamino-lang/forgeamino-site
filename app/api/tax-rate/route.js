@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getTaxRate } from '../../../lib/tax'
+import { getTaxRate, collectsTaxIn } from '../../../lib/tax'
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url)
@@ -25,6 +25,25 @@ export async function GET(request) {
       combined_rate:            stateRate.toFixed(4),
       fallback:                 true,
     })
+  }
+
+  // We only collect sales tax in TAX_COLLECTION_STATES (lib/tax.js).
+  // Anywhere else: $0 tax, and no zip.tax call.
+  function noTax(reason) {
+    return NextResponse.json({
+      zip, state, city,
+      state_rate:               '0',
+      county:                   null,
+      county_rate:              '0',
+      city_rate:                '0',
+      combined_district_rate:   '0',
+      combined_rate:            '0',
+      not_collected:            true,
+      ...(debug ? { _debug: { reason } } : {}),
+    })
+  }
+  if (!collectsTaxIn(state)) {
+    return noTax(`no tax collected in ${state}`)
   }
 
   // If no API key configured, fall back immediately
@@ -78,6 +97,12 @@ export async function GET(request) {
       result = [...cityMatches].sort(byRate)[0]
     } else {
       result = [...data.results].sort(byRate)[0]
+    }
+
+    // The ZIP decides the jurisdiction. If it resolves to a state we don't
+    // collect in (customer picked the wrong state), charge no tax.
+    if (result.geoState && !collectsTaxIn(result.geoState)) {
+      return noTax(`zip ${zip} resolves to ${result.geoState}`)
     }
 
     // Normalise into the same shape the checkout & email code expects
