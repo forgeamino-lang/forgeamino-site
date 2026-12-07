@@ -7,6 +7,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useUser, SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/nextjs'
 import { computeShipping, shippingLabel, FREE_SHIPPING_THRESHOLD } from '../../lib/shipping'
+import { taxesShipping, taxableBase } from '../../lib/tax'
 import { getProductBySlug } from '../../lib/products'
 import { computeBulkDiscount, chooseDiscount, BULK_DISCOUNT_LABEL } from '../../lib/bulkDiscount'
 import { suggestEmailCorrection } from '../../lib/emailCheck'
@@ -264,10 +265,12 @@ const creditAmount = creditPreview?.valid && !creditBelowMin
 ? Math.round(Math.min(Number(creditPreview.amount || 0), Math.max(0, cartTotal - discountAmount)) * 100) / 100
 : 0
 const subtotalAfter = Math.max(0, cartTotal - discountAmount - creditAmount)
-const taxAmount = Math.round(subtotalAfter * combinedRate * 100) / 100
 // Shipping is computed in lib/shipping so the rule lives in exactly one place.
-// Tax base stays on subtotal only — shipping is not taxed.
 const shippingAmount = computeShipping(cartTotal, form.shippingMethod)
+// Tax base: subtotal after discounts, plus shipping in states that tax it (TX).
+const shippingIsTaxed = taxesShipping(form.state) && shippingAmount > 0
+const taxBase = taxableBase(subtotalAfter, shippingAmount, form.state)
+const taxAmount = Math.round(taxBase * combinedRate * 100) / 100
 const orderTotal = subtotalAfter + taxAmount + shippingAmount
 // Lut Turbo charges 3.95% + $0.30 per ACH transaction. Passed through to
 // the customer as a surcharge (disclosed before they link their bank
@@ -1100,29 +1103,29 @@ Codes don&apos;t stack, so we&apos;ve applied {promoWins ? promoLabel : affLabel
 {parseFloat(taxData.state_rate) > 0 && (
 <div className="flex justify-between items-center text-xs text-gray-500 pl-2">
 <span>{taxData.state} State ({(parseFloat(taxData.state_rate) * 100).toFixed(2).replace(/\.00$/, '')}%)</span>
-<span>${(subtotalAfter * parseFloat(taxData.state_rate)).toFixed(2)}</span>
+<span>${(taxBase * parseFloat(taxData.state_rate)).toFixed(2)}</span>
 </div>
 )}
 {taxData.county && parseFloat(taxData.county_rate) > 0 && (
 <div className="flex justify-between items-center text-xs text-gray-500 pl-2">
 <span>{taxData.county} Co. ({(parseFloat(taxData.county_rate) * 100).toFixed(2).replace(/\.00$/, '')}%)</span>
-<span>${(subtotalAfter * parseFloat(taxData.county_rate)).toFixed(2)}</span>
+<span>${(taxBase * parseFloat(taxData.county_rate)).toFixed(2)}</span>
 </div>
 )}
 {taxData.city && parseFloat(taxData.city_rate) > 0 && (
 <div className="flex justify-between items-center text-xs text-gray-500 pl-2">
 <span>{taxData.city} City ({(parseFloat(taxData.city_rate) * 100).toFixed(2).replace(/\.00$/, '')}%)</span>
-<span>${(subtotalAfter * parseFloat(taxData.city_rate)).toFixed(2)}</span>
+<span>${(taxBase * parseFloat(taxData.city_rate)).toFixed(2)}</span>
 </div>
 )}
 {parseFloat(taxData.combined_district_rate) > 0 && (
 <div className="flex justify-between items-center text-xs text-gray-500 pl-2">
 <span>District ({(parseFloat(taxData.combined_district_rate) * 100).toFixed(2).replace(/\.00$/, '')}%)</span>
-<span>${(subtotalAfter * parseFloat(taxData.combined_district_rate)).toFixed(2)}</span>
+<span>${(taxBase * parseFloat(taxData.combined_district_rate)).toFixed(2)}</span>
 </div>
 )}
 <div className="flex justify-between items-center text-sm text-gray-600 font-medium pt-1">
-<span>Tax Total ({(combinedRate * 100).toFixed(2).replace(/\.00$/, '')}%)</span>
+<span>Tax Total ({(combinedRate * 100).toFixed(2).replace(/\.00$/, '')}%{shippingIsTaxed ? ', incl. shipping' : ''})</span>
 <span>${taxAmount.toFixed(2)}</span>
 </div>
 </div>

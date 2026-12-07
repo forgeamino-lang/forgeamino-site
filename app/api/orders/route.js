@@ -6,7 +6,7 @@ import { broadcastOrderNotification } from '../../../lib/pushNotify'
 import { requireAdmin } from '../../../lib/adminAuth'
 import * as Sentry from '@sentry/nextjs'
 import { validateLineItems, computeOrderTotals, requiresDateOfBirth, validateDateOfBirth } from '../../../lib/orderValidation'
-import { collectsTaxIn } from '../../../lib/tax'
+import { collectsTaxIn, taxesShipping } from '../../../lib/tax'
 import { computeBulkDiscount, chooseDiscount, BULK_DISCOUNT_LABEL } from '../../../lib/bulkDiscount'
 import { normalizeCreditCode, evaluateStoreCredit } from '../../../lib/storeCredit'
 import { isFirstOrder, firstOrderAmount, FIRST_ORDER_LABEL } from '../../../lib/firstOrder'
@@ -74,6 +74,9 @@ return NextResponse.json({ error: dobCheck.error }, { status: 400 })
 customer_dob = dobCheck.value
 }
 
+// Texas (and any state in SHIPPING_TAXED_STATES) taxes shipping too.
+const tax_shipping = taxesShipping(shipping_address?.state)
+
 // Server-trusted totals — subtotal from catalog prices, tax_rate from client.
 const {
 subtotal: server_subtotal,
@@ -88,6 +91,7 @@ validated_line_items,
 // even if a stale or tampered client sends a rate for another state.
 collectsTaxIn(shipping_address?.state) ? tax_rate : 0,
 shipping_method,
+{ taxShipping: tax_shipping },
 )
 
 // Warn loudly if client-computed totals diverged by more than 1¢.
@@ -391,7 +395,7 @@ server_discount_amount = Number(total_disc.toFixed(2))
 if (server_discount_amount > 0) {
 final_subtotal = Number((server_subtotal - server_discount_amount).toFixed(2))
 // Recompute tax on the discounted subtotal (standard sales-tax treatment).
-final_tax_amount = Number((final_subtotal * trusted_tax_rate).toFixed(2))
+final_tax_amount = Number(((final_subtotal + (tax_shipping ? server_shipping_amount : 0)) * trusted_tax_rate).toFixed(2))
 final_total = Number((final_subtotal + final_tax_amount + server_shipping_amount).toFixed(2))
 }
 }
@@ -473,7 +477,7 @@ const best = combineCodeDiscounts(server_discount_amount, promo_discount)
 if (best.source === 'promo') {
 server_discount_amount = best.amount
 final_subtotal = Number((server_subtotal - server_discount_amount).toFixed(2))
-final_tax_amount = Number((final_subtotal * trusted_tax_rate).toFixed(2))
+final_tax_amount = Number(((final_subtotal + (tax_shipping ? server_shipping_amount : 0)) * trusted_tax_rate).toFixed(2))
 final_total = Number((final_subtotal + final_tax_amount + server_shipping_amount).toFixed(2))
 promo_discount_applied = true
 promo_beat_affiliate_discount = true
@@ -533,7 +537,7 @@ promo_blocked_by_bulk = true
 }
 server_discount_amount = bulk.discount_amount
 final_subtotal = Number((server_subtotal - server_discount_amount).toFixed(2))
-final_tax_amount = Number((final_subtotal * trusted_tax_rate).toFixed(2))
+final_tax_amount = Number(((final_subtotal + (tax_shipping ? server_shipping_amount : 0)) * trusted_tax_rate).toFixed(2))
 final_total = Number((final_subtotal + final_tax_amount + server_shipping_amount).toFixed(2))
 discount_label = BULK_DISCOUNT_LABEL
 } else if (discount_choice === 'first_order') {
@@ -544,7 +548,7 @@ promo_blocked_by_bulk = true // same handling: not redeemed, attribution kept
 }
 server_discount_amount = first_order_amount
 final_subtotal = Number((server_subtotal - server_discount_amount).toFixed(2))
-final_tax_amount = Number((final_subtotal * trusted_tax_rate).toFixed(2))
+final_tax_amount = Number(((final_subtotal + (tax_shipping ? server_shipping_amount : 0)) * trusted_tax_rate).toFixed(2))
 final_total = Number((final_subtotal + final_tax_amount + server_shipping_amount).toFixed(2))
 discount_label = FIRST_ORDER_LABEL
 }
@@ -604,7 +608,7 @@ store_credit_amount = credit_check.amount
 if (store_credit_amount > 0) {
 server_discount_amount = Number((server_discount_amount + store_credit_amount).toFixed(2))
 final_subtotal = Number((final_subtotal - store_credit_amount).toFixed(2))
-final_tax_amount = Number((final_subtotal * trusted_tax_rate).toFixed(2))
+final_tax_amount = Number(((final_subtotal + (tax_shipping ? server_shipping_amount : 0)) * trusted_tax_rate).toFixed(2))
 final_total = Number((final_subtotal + final_tax_amount + server_shipping_amount).toFixed(2))
 }
 }
