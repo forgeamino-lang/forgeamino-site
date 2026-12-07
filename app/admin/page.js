@@ -93,8 +93,14 @@ export default function AdminPage() {
           <h1 className="text-xl font-bold text-[#0d1b2a] tracking-wide">Orders Dashboard</h1>
           <p className="text-xs text-gray-400 mt-1">{orders.length} total orders</p>
         </div>
-        <button onClick={() => { setAuthed(false); localStorage.removeItem('forge-admin-key') }}
-          className="text-xs text-gray-400 hover:text-gray-600">Sign out</button>
+        <div className="flex items-center gap-4">
+          <a href={`/api/admin/qbo-connect?key=${encodeURIComponent(password)}`}
+            className="text-xs font-medium text-[#0d1b2a] border border-gray-300 rounded px-3 py-1.5 hover:bg-gray-50">
+            Connect QuickBooks
+          </a>
+          <button onClick={() => { setAuthed(false); localStorage.removeItem('forge-admin-key') }}
+            className="text-xs text-gray-400 hover:text-gray-600">Sign out</button>
+        </div>
       </div>
 
       {/* Stats */}
