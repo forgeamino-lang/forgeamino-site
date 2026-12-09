@@ -34,3 +34,11 @@ create policy "Allow order reads by id" on orders
   for select to anon using (true);
 
 -- Note: Updates (marking paid/shipped) go through the service role key in API routes
+
+-- Owners orders are free (Dec 2026, migration owners_comp_orders).
+-- comp_orders codes (OWNERS) make the whole order $0 for whitelisted emails;
+-- orders.owners_comp_value records the retail value for the monthly report.
+alter table public.affiliates add column if not exists comp_orders boolean not null default false;
+alter table public.orders add column if not exists owners_comp_value numeric(10,2);
+create index if not exists orders_owners_comp_created_idx on public.orders (created_at) where owners_comp_value is not null;
+update public.affiliates set comp_orders = true where code = 'OWNERS';

@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { useUser, SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/nextjs'
 import { computeShipping, shippingLabel, FREE_SHIPPING_THRESHOLD } from '../../lib/shipping'
 import { taxesShipping, taxableBase } from '../../lib/tax'
+import { OWNERS_COMP_PAYMENT_METHOD, OWNERS_COMP_LABEL } from '../../lib/ownersComp'
 import { getProductBySlug } from '../../lib/products'
 import { computeBulkDiscount, chooseDiscount, BULK_DISCOUNT_LABEL } from '../../lib/bulkDiscount'
 import { suggestEmailCorrection } from '../../lib/emailCheck'
@@ -210,14 +211,18 @@ const combinedRate = taxData ? parseFloat(taxData.combined_rate) : 0
 // Affiliate code discount
 const affDiscountPct = affPreview?.valid && affPreview.discount_pct > 0 ? affPreview.discount_pct : 0
 const affDiscountFromPct = Math.round(cartTotal * affDiscountPct * 100) / 100
-const affDiscountFromAmt = affPreview?.valid && Number(affPreview.discount_amount) > 0 ? Number(affPreview.discount_amount) : 0
+// Owners order (OWNERS, whitelisted email): the whole order is free. Uses the
+// live cart total so the display stays right if the cart changes after the
+// code was applied (the orders API is authoritative either way).
+const ownersComp = !!(affPreview?.valid && affPreview.owners_comp && cartTotal > 0)
+const affDiscountFromAmt = ownersComp ? cartTotal : (affPreview?.valid && Number(affPreview.discount_amount) > 0 ? Number(affPreview.discount_amount) : 0)
 const affDiscountAmount = Math.max(affDiscountFromPct, affDiscountFromAmt)
 
 // Promo code discount
 const promoDiscountPct = promoPreview?.valid && promoPreview.discount_pct > 0 ? promoPreview.discount_pct : 0
 const promoDiscountFromPct = Math.round(cartTotal * promoDiscountPct * 100) / 100
 const promoDiscountFromAmt = promoPreview?.valid && Number(promoPreview.discount_amount) > 0 ? Number(promoPreview.discount_amount) : 0
-const promoDiscountAmount = Math.max(promoDiscountFromPct, promoDiscountFromAmt)
+const promoDiscountAmount = ownersComp ? 0 : Math.max(promoDiscountFromPct, promoDiscountFromAmt)
 
 // Code discounts don't stack: the larger of the affiliate code's discount
 // and the sale/promo code applies (same rule as the orders API).
@@ -266,7 +271,7 @@ const creditAmount = creditPreview?.valid && !creditBelowMin
 : 0
 const subtotalAfter = Math.max(0, cartTotal - discountAmount - creditAmount)
 // Shipping is computed in lib/shipping so the rule lives in exactly one place.
-const shippingAmount = computeShipping(cartTotal, form.shippingMethod)
+const shippingAmount = ownersComp ? 0 : computeShipping(cartTotal, form.shippingMethod)
 // Tax base: subtotal after discounts, plus shipping in states that tax it (TX).
 const shippingIsTaxed = taxesShipping(form.state) && shippingAmount > 0
 const taxBase = taxableBase(subtotalAfter, shippingAmount, form.state)
@@ -276,7 +281,8 @@ const orderTotal = subtotalAfter + taxAmount + shippingAmount
 // the customer as a surcharge (disclosed before they link their bank
 // account) rather than silently absorbed — mirrors the server-side
 // calculation in app/api/orders/route.js.
-const lutFeeAmount = form.paymentMethod === 'lut_ach' ? Math.round((orderTotal * 0.0395 + 0.30) * 100) / 100 : 0
+const paymentMethod = ownersComp ? OWNERS_COMP_PAYMENT_METHOD : form.paymentMethod
+const lutFeeAmount = paymentMethod === 'lut_ach' ? Math.round((orderTotal * 0.0395 + 0.30) * 100) / 100 : 0
 const grandTotal = orderTotal + lutFeeAmount
 
 function handleChange(e) {
@@ -498,7 +504,7 @@ setLutStatus('error')
 async function handleSubmit(e) {
 e.preventDefault()
 if (cart.length === 0) return
-if (form.paymentMethod === 'lut_ach' && (lutStatus !== 'captured' || !lutCapture?.payToken)) {
+if (paymentMethod === 'lut_ach' && (lutStatus !== 'captured' || !lutCapture?.payToken)) {
 setError('Please link your bank account before placing your order.')
 return
 }
@@ -523,13 +529,13 @@ city: form.city,
 state: form.state,
 zip: form.zip,
 },
-payment_method: form.paymentMethod,
+payment_method: paymentMethod,
 shipping_method: form.shippingMethod,
 affiliate_code: form.affiliateCode || null,
 promo_code: form.promoCode || null,
 store_credit_code: creditAmount > 0 ? normalizeCreditCode(creditPreview.code || form.storeCreditCode) : null,
 date_of_birth: form.dob || null,
-...(form.paymentMethod === 'lut_ach' && lutCapture ? {
+...(paymentMethod === 'lut_ach' && lutCapture ? {
 lut_cart_id: lutCartId,
 lut_pay_token: lutCapture.payToken,
 lut_merchant_id: lutCapture.merchantId,
@@ -701,7 +707,9 @@ className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ou
 <div className="flex-1">
 <p className="font-bold text-[#0d1b2a] text-sm">FedEx 2-Day {cartTotal >= FREE_SHIPPING_THRESHOLD ? <span className="text-green-600">— FREE</span> : <span className="text-gray-500 font-normal">— $12.00</span>}</p>
 <p className="text-xs text-gray-500">
-{cartTotal >= FREE_SHIPPING_THRESHOLD
+{ownersComp
+? 'Owners order — shipping is free'
+: cartTotal >= FREE_SHIPPING_THRESHOLD
 ? 'You qualify for free shipping (orders $250+)'
 : `Add $${(FREE_SHIPPING_THRESHOLD - cartTotal).toFixed(2)} more to qualify for free shipping`}
 </p>
@@ -715,6 +723,12 @@ className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ou
 {/* Payment method */}
 <div className="bg-white rounded-lg p-6 shadow-sm">
 <h2 className="font-bold text-[#0d1b2a] text-sm tracking-widest uppercase mb-4">Payment Method</h2>
+{ownersComp ? (
+<div className="bg-green-50 border-2 border-green-500 rounded-lg p-4">
+<p className="text-green-700 font-bold text-sm">{OWNERS_COMP_LABEL}</p>
+<p className="text-green-700 text-xs mt-1">Nothing to pay — products, tax and shipping are $0 on owners orders.</p>
+</div>
+) : (<>
 <p className="text-xs text-gray-500 mb-4">
 Select your payment method. You will be shown full payment instructions after placing your order,
 and they will also be emailed to you.
@@ -785,6 +799,7 @@ className="px-4 py-2.5 rounded-lg text-sm font-bold uppercase tracking-wide bg-[
 )}
 </div>
 )}
+</>)}
 </div>
 
 {error && (
@@ -1064,8 +1079,8 @@ Codes don&apos;t stack, so we&apos;ve applied {promoWins ? promoLabel : affLabel
 {codesApplied && affWins && affPreview?.valid && affDiscountAmount > 0 && (
 <div className="flex justify-between items-center text-sm">
 <span className="text-green-700 font-medium">
-{affPreview.code || form.affiliateCode.trim().toUpperCase()} discount
-{affDiscountPct > 0 ? ` (${(affDiscountPct * 100).toFixed(0)}% off)` : (affPreview.discount_to_cost ? ` (cost pricing)` : '')}
+{ownersComp ? OWNERS_COMP_LABEL : <>{affPreview.code || form.affiliateCode.trim().toUpperCase()} discount</>}
+{ownersComp ? '' : affDiscountPct > 0 ? ` (${(affDiscountPct * 100).toFixed(0)}% off)` : (affPreview.discount_to_cost ? ` (cost pricing)` : '')}
 </span>
 <span className="text-green-700 font-medium">−${affDiscountAmount.toFixed(2)}</span>
 </div>
@@ -1148,13 +1163,13 @@ Shipping
 <span className="text-gray-700">${shippingAmount.toFixed(2)}</span>
 )}
 </div>
-{form.shippingMethod === 'fedex_2day' && cartTotal < FREE_SHIPPING_THRESHOLD && (
+{!ownersComp && form.shippingMethod === 'fedex_2day' && cartTotal < FREE_SHIPPING_THRESHOLD && (
 <p className="text-xs text-[#2196f3] pl-0">
 Add ${(FREE_SHIPPING_THRESHOLD - cartTotal).toFixed(2)} more for free shipping
 </p>
 )}
 
-{form.paymentMethod === 'lut_ach' && (
+{paymentMethod === 'lut_ach' && (
 <div className="flex justify-between items-center text-sm">
 <span className="text-gray-600 flex items-center gap-1">
 ACH Processing Fee
@@ -1173,18 +1188,20 @@ ACH Processing Fee
 
 <button
 type="submit"
-disabled={loading || (form.paymentMethod === 'lut_ach' && lutStatus !== 'captured')}
+disabled={loading || (paymentMethod === 'lut_ach' && lutStatus !== 'captured')}
 className={`w-full py-4 rounded-full font-bold tracking-widest uppercase text-sm transition-all
-${loading || (form.paymentMethod === 'lut_ach' && lutStatus !== 'captured')
+${loading || (paymentMethod === 'lut_ach' && lutStatus !== 'captured')
 ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
 : 'bg-[#0d1b2a] text-white hover:bg-[#1a2e45] active:scale-95'
 }`}
 >
-{loading ? 'Placing Order…' : (form.paymentMethod === 'lut_ach' && lutStatus !== 'captured') ? 'Link Bank Account First' : `Place Order — $${grandTotal.toFixed(2)}`}
+{loading ? 'Placing Order…' : (paymentMethod === 'lut_ach' && lutStatus !== 'captured') ? 'Link Bank Account First' : `Place Order — $${grandTotal.toFixed(2)}`}
 </button>
 
 <p className="text-xs text-gray-400 text-center mt-3">
-{form.paymentMethod === 'lut_ach'
+{ownersComp
+? 'Owners order — no payment needed.'
+: paymentMethod === 'lut_ach'
 ? `Your bank account will be charged $${grandTotal.toFixed(2)}, including a $${lutFeeAmount.toFixed(2)} ACH processing fee.`
 : "No payment taken now. You'll send Venmo after checkout."}
 </p>
