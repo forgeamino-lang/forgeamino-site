@@ -42,3 +42,8 @@ alter table public.affiliates add column if not exists comp_orders boolean not n
 alter table public.orders add column if not exists owners_comp_value numeric(10,2);
 create index if not exists orders_owners_comp_created_idx on public.orders (created_at) where owners_comp_value is not null;
 update public.affiliates set comp_orders = true where code = 'OWNERS';
+
+-- Tiered sale codes (Dec 2026, CHRISTMAS30): percentage steps up with the
+-- order's vial count. Base rate stays in discount_pct. See lib/promoTiers.js.
+--   [{ "min_vials": 5, "pct": 0.35 }, { "min_vials": 10, "pct": 0.40 }]
+alter table public.affiliates add column if not exists discount_tiers jsonb;

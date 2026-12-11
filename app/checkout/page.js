@@ -15,6 +15,7 @@ import { suggestEmailCorrection } from '../../lib/emailCheck'
 import { normalizeCreditCode, looksLikeCreditCode, STORE_CREDIT_LABEL } from '../../lib/storeCredit'
 import { canCheckFirstOrder, firstOrderAmount, FIRST_ORDER_LABEL, FIRST_ORDER_PCT } from '../../lib/firstOrder'
 import { combineCodeDiscounts } from '../../lib/promoCodes'
+import { promoPctFor, nextPromoTier, countSaleVials } from '../../lib/promoTiers'
 import useHolidayOffer from '../../components/useHolidayOffer'
 
 const US_STATES = [
@@ -219,7 +220,11 @@ const affDiscountFromAmt = ownersComp ? cartTotal : (affPreview?.valid && Number
 const affDiscountAmount = Math.max(affDiscountFromPct, affDiscountFromAmt)
 
 // Promo code discount
-const promoDiscountPct = promoPreview?.valid && promoPreview.discount_pct > 0 ? promoPreview.discount_pct : 0
+// Tiered sale codes (CHRISTMAS30) step up with the cart's vial count.
+const saleVials = countSaleVials(cart)
+const promoBasePct = promoPreview?.valid && promoPreview.discount_pct > 0 ? promoPreview.discount_pct : 0
+const promoDiscountPct = promoBasePct > 0 ? promoPctFor(promoBasePct, promoPreview.discount_tiers, saleVials) : 0
+const promoNextTier = promoBasePct > 0 ? nextPromoTier(promoBasePct, promoPreview.discount_tiers, saleVials) : null
 const promoDiscountFromPct = Math.round(cartTotal * promoDiscountPct * 100) / 100
 const promoDiscountFromAmt = promoPreview?.valid && Number(promoPreview.discount_amount) > 0 ? Number(promoPreview.discount_amount) : 0
 const promoDiscountAmount = ownersComp ? 0 : Math.max(promoDiscountFromPct, promoDiscountFromAmt)
@@ -1058,6 +1063,11 @@ so we&apos;ve applied the multi-vial discount instead. Discounts don&apos;t stac
 </span>
 <span className="text-green-700 font-medium">−${promoDiscountAmount.toFixed(2)}</span>
 </div>
+)}
+{promoNextTier && !promoBlocked && !ownersComp && (
+<p className="text-xs font-semibold text-[#b3121f] leading-relaxed">
+Add {promoNextTier.needed} more vial{promoNextTier.needed === 1 ? '' : 's'} to get {Math.round(promoNextTier.pct * 100)}% off your whole order with {promoLabel}.
+</p>
 )}
 {codesApplied && codesCompeted && (
 <p className="text-xs text-gray-500 leading-relaxed">

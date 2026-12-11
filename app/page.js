@@ -41,7 +41,7 @@ export default async function Home() {
   const holiday = parseHolidayOffer(await getHolidayOfferRaw())
   const christmas = parseSiteTheme(await getSiteThemeRaw()) === 'christmas'
   const offers = buildOffers(holiday)
-  const saleChip = holiday?.tone === 'harvest' && holiday.code && holiday.pct
+  const saleChip = (holiday?.tone === 'harvest' || holiday?.tone === 'christmas') && holiday.code && holiday.pct
     ? `${Math.round(holiday.pct * 100)}% Off · ${holiday.code}` : null
   const bestSellers = BEST_SELLER_SLUGS
     .map(getProductBySlug)

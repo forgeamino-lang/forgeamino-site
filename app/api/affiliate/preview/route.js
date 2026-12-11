@@ -3,6 +3,7 @@ import { createServerClient } from '../../../../lib/supabase'
 import { getAccessToken, fetchQboItems } from '../../../../lib/quickbooks'
 import { getProductBySlug } from '../../../../lib/products'
 import { isCodeLive } from '../../../../lib/promoCodes'
+import { normalizeTiers } from '../../../../lib/promoTiers'
 import { qualifiesForOwnersComp, ownersCompValue } from '../../../../lib/ownersComp'
 
 // /api/affiliate/preview
@@ -22,11 +23,15 @@ export const revalidate = 0
 export const runtime = 'nodejs'
 export const maxDuration = 30
 
+// Tiered sale codes: the client picks the step from its cart's vial count
+// (lib/promoTiers.js); the orders API re-checks it.
+const tiersOut = aff => normalizeTiers(aff?.discount_tiers).map(t => ({ min_vials: t.minVials, pct: t.pct }))
+
 async function lookupAffiliate(code) {
 const supabase = createServerClient()
 const { data } = await supabase
 .from('affiliates')
-.select('code, name, discount_pct, discount_to_cost, discount_to_fixed_price, product_prices, email_whitelist, comp_orders, active, max_uses, expires_at, starts_at, is_promo, one_time_per_customer')
+.select('code, name, discount_pct, discount_tiers, discount_to_cost, discount_to_fixed_price, product_prices, email_whitelist, comp_orders, active, max_uses, expires_at, starts_at, is_promo, one_time_per_customer')
 .ilike('code', code)
 .eq('active', true)
 .maybeSingle()
@@ -122,6 +127,7 @@ code: aff.code,
 is_promo: !!aff.is_promo,
 name: aff.name,
 discount_pct: Number(aff.discount_pct || 0),
+discount_tiers: tiersOut(aff),
 requires_email_whitelist: Array.isArray(aff.email_whitelist) && aff.email_whitelist.length > 0,
 requires_cart_for_preview: !!(aff.discount_to_cost || aff.discount_to_fixed_price || aff.comp_orders),
 }, { headers: { 'Cache-Control': 'no-store' } })
@@ -264,6 +270,7 @@ code: aff.code,
 is_promo: !!aff.is_promo,
 name: aff.name,
 discount_pct: Number(aff.discount_pct || 0),
+discount_tiers: tiersOut(aff),
 whitelisted: true,
 member_pricing,
 email_bound,

@@ -13,6 +13,7 @@ import { isFirstOrder, firstOrderAmount, FIRST_ORDER_LABEL } from '../../../lib/
 import { verifyLabCookie } from '../../../lib/labAuth'
 import { chargeLutTransaction } from '../../../lib/lut'
 import { isCodeLive, combineCodeDiscounts } from '../../../lib/promoCodes'
+import { promoPctFor, countSaleVials } from '../../../lib/promoTiers'
 import { submitOrderToTrybe, getTrybeVisitorId } from '../../../lib/trybe'
 import { syncOrderToKlaviyo } from '../../../lib/klaviyo'
 import { qualifiesForOwnersComp, OWNERS_COMP_PAYMENT_METHOD, OWNERS_COMP_LABEL } from '../../../lib/ownersComp'
@@ -453,7 +454,7 @@ if (promo_raw.length > 0) {
 try {
 const { data: promo } = await supabase
 .from('affiliates')
-.select('id, code, discount_pct, email_whitelist, one_time_per_customer, affiliated_with, starts_at, expires_at')
+.select('id, code, discount_pct, discount_tiers, email_whitelist, one_time_per_customer, affiliated_with, starts_at, expires_at')
 .ilike('code', promo_raw)
 .eq('active', true)
 .or('expires_at.is.null,expires_at.gt.now()')
@@ -484,7 +485,9 @@ const promo_whitelist = Array.isArray(promo.email_whitelist)
 ? promo.email_whitelist.map(s => String(s).toLowerCase())
 : null
 const promo_whitelist_ok = !promo_whitelist || (email_lower && promo_whitelist.includes(email_lower))
-const promo_pct = Number(promo.discount_pct || 0)
+// Tiered sale codes (e.g. CHRISTMAS30: 30% / 35% at 5+ vials / 40% at
+// 10+) step up with the order's vial count (lib/promoTiers.js).
+const promo_pct = promoPctFor(promo.discount_pct, promo.discount_tiers, countSaleVials(validated_line_items))
 if (promo_whitelist_ok && promo_pct > 0) {
 // Code discounts don't stack: the customer gets the larger of the
 // affiliate code's discount and this promo (lib/promoCodes.js).

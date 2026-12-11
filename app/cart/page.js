@@ -7,6 +7,8 @@ import { Trash2, Plus, Minus } from 'lucide-react'
 import { computeBulkDiscount, nextBulkTier } from '../../lib/bulkDiscount'
 import { getProductBySlug } from '../../lib/products'
 import PairingSuggestions from '../../components/PairingSuggestions'
+import useHolidayOffer from '../../components/useHolidayOffer'
+import { promoPctFor, nextPromoTier, countSaleVials } from '../../lib/promoTiers'
 
 export default function CartPage() {
   const { cart, removeItem, updateQuantity, cartTotal } = useCart()
@@ -14,7 +16,16 @@ export default function CartPage() {
   // checkout; there the customer gets this OR their code, whichever is better.
   const bulk = computeBulkDiscount(cart)
   const bulkByslug = Object.fromEntries(bulk.per_line.map(l => [l.slug, l]))
-  const totalAfterBulk = Math.round((cartTotal - bulk.discount_amount) * 100) / 100
+  // A live tiered sale (e.g. CHRISTMAS30: 30% / 35% at 5+ vials / 40% at
+  // 10+). Checkout pre-fills the code; when it beats the multi-vial
+  // discount, the cart shows the sale instead so the two don't compete here.
+  const { offer } = useHolidayOffer()
+  const saleVials = countSaleVials(cart)
+  const salePct = offer?.code && offer.pct ? promoPctFor(offer.pct, offer.tiers, saleVials) : 0
+  const saleAmount = Math.round(cartTotal * salePct * 100) / 100
+  const saleNext = salePct > 0 ? nextPromoTier(offer.pct, offer.tiers, saleVials) : null
+  const saleWins = salePct > 0 && saleAmount >= bulk.discount_amount
+  const totalAfterBulk = Math.round((cartTotal - (saleWins ? saleAmount : bulk.discount_amount)) * 100) / 100
 
   if (cart.length === 0) {
     return (
@@ -95,7 +106,7 @@ export default function CartPage() {
             {(() => {
               const line = bulkByslug[item.slug]
               const next = nextBulkTier(getProductBySlug(item.slug), item.quantity)
-              if (!line?.discount && !next) return null
+              if (saleWins || (!line?.discount && !next)) return null
               return (
                 <div className="mt-2 pl-[76px] sm:pl-[92px] space-y-1">
                   {line?.discount > 0 && (
@@ -121,7 +132,30 @@ export default function CartPage() {
 
       {/* Order total */}
       <div className="bg-white rounded-lg p-6 shadow-sm">
-        {bulk.discount_amount > 0 && (
+        {saleWins && (
+          <div className="rounded-lg border border-[#1f5e3a]/25 bg-[#fbf6ec] p-4 mb-4">
+            <div className="flex justify-between text-sm text-gray-600 mb-1">
+              <span>Subtotal</span>
+              <span>${cartTotal.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between text-sm font-semibold text-[#b3121f]">
+              <span>{offer.code} · {Math.round(salePct * 100)}% off{saleVials > 0 ? ` (${saleVials} vial${saleVials === 1 ? '' : 's'})` : ''}</span>
+              <span>−${saleAmount.toFixed(2)}</span>
+            </div>
+            {offer.tiers?.length > 0 && (
+              <p className="text-xs text-gray-600 mt-2">
+                {Math.round(offer.pct * 100)}% off everything · {offer.tiers.map(t => `${Math.round(t.pct * 100)}% at ${t.minVials}+ vials`).join(' · ')}
+              </p>
+            )}
+            {saleNext && (
+              <p className="text-xs font-bold text-[#1f5e3a] mt-1">
+                Add {saleNext.needed} more vial{saleNext.needed === 1 ? '' : 's'} (any mix) to get {Math.round(saleNext.pct * 100)}% off your whole order.
+              </p>
+            )}
+            <p className="text-[11px] text-gray-500 mt-2">Applied at checkout with {offer.code}. Discounts don&apos;t stack.</p>
+          </div>
+        )}
+        {!saleWins && bulk.discount_amount > 0 && (
           <div className="space-y-1 mb-3 text-sm">
             <div className="flex justify-between text-gray-600">
               <span>Subtotal</span>
@@ -137,7 +171,7 @@ export default function CartPage() {
           <span className="font-bold text-[#0d1b2a] text-lg">Order Total</span>
           <span className="font-bold text-[#0d1b2a] text-2xl">${totalAfterBulk.toFixed(2)}</span>
         </div>
-        {bulk.discount_amount > 0 && (
+        {!saleWins && bulk.discount_amount > 0 && (
           <p className="text-xs text-gray-500 -mt-3 mb-5">
             The multi-vial discount can&apos;t be combined with discount codes. If you have a code,
             checkout applies whichever saves you more.
