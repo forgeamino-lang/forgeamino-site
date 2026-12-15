@@ -485,7 +485,7 @@ const promo_whitelist = Array.isArray(promo.email_whitelist)
 ? promo.email_whitelist.map(s => String(s).toLowerCase())
 : null
 const promo_whitelist_ok = !promo_whitelist || (email_lower && promo_whitelist.includes(email_lower))
-// Tiered sale codes (e.g. CHRISTMAS30: 30% / 35% at 5+ vials / 40% at
+// Tiered sale codes (e.g. HOLLYJOLLY: 30% / 35% at 5+ vials / 40% at
 // 10+) step up with the order's vial count (lib/promoTiers.js).
 const promo_pct = promoPctFor(promo.discount_pct, promo.discount_tiers, countSaleVials(validated_line_items))
 if (promo_whitelist_ok && promo_pct > 0) {

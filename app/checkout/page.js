@@ -220,7 +220,7 @@ const affDiscountFromAmt = ownersComp ? cartTotal : (affPreview?.valid && Number
 const affDiscountAmount = Math.max(affDiscountFromPct, affDiscountFromAmt)
 
 // Promo code discount
-// Tiered sale codes (CHRISTMAS30) step up with the cart's vial count.
+// Tiered sale codes (HOLLYJOLLY) step up with the cart's vial count.
 const saleVials = countSaleVials(cart)
 const promoBasePct = promoPreview?.valid && promoPreview.discount_pct > 0 ? promoPreview.discount_pct : 0
 const promoDiscountPct = promoBasePct > 0 ? promoPctFor(promoBasePct, promoPreview.discount_tiers, saleVials) : 0

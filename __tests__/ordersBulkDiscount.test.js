@@ -7,7 +7,7 @@ const AFFILIATES = {
   OWNERS: { id: 'a3', code: 'OWNERS', discount_pct: 0, discount_to_cost: false, discount_to_fixed_price: true, product_prices: { 'BPC-157': 25, 'TB-500': 25 }, email_whitelist: ['owner@x.com'] },
   PROMO10: { id: 'a4', code: 'PROMO10', discount_pct: 0.1, one_time_per_customer: true, affiliated_with: 'REP', email_whitelist: null },
   REP: { id: 'a5', code: 'REP', discount_pct: 0, linked_promo_code: 'PROMO10', email_whitelist: null },
-  CHRISTMAS30: { id: 'a6', code: 'CHRISTMAS30', is_promo: true, discount_pct: 0.3, discount_tiers: [{ min_vials: 5, pct: 0.35 }, { min_vials: 10, pct: 0.4 }], email_whitelist: null },
+  HOLLYJOLLY: { id: 'a6', code: 'HOLLYJOLLY', is_promo: true, discount_pct: 0.3, discount_tiers: [{ min_vials: 5, pct: 0.35 }, { min_vials: 10, pct: 0.4 }], email_whitelist: null },
 }
 let inserted = null
 let upserts = []
@@ -130,27 +130,27 @@ describe('orders API — multi-vial discount vs codes', () => {
   })
 })
 
-describe('orders API — tiered sale code (CHRISTMAS30)', () => {
+describe('orders API — tiered sale code (HOLLYJOLLY)', () => {
   test('2 vials → 30% ($42 off $140)', async () => {
-    const { order } = await placeOrder({ items: [bpc(1), tb(1)], promo_code: 'CHRISTMAS30' })
+    const { order } = await placeOrder({ items: [bpc(1), tb(1)], promo_code: 'HOLLYJOLLY' })
     expect(order.discount_amount).toBe(42)
   })
   test('5 vials across two products → 35% of the whole order', async () => {
-    const { order } = await placeOrder({ items: [bpc(3), tb(2)], promo_code: 'CHRISTMAS30' })
+    const { order } = await placeOrder({ items: [bpc(3), tb(2)], promo_code: 'HOLLYJOLLY' })
     expect(order.discount_amount).toBe(122.5)
     expect(order.total).toBe(227.5) // $350 order: free shipping, no tax in test
   })
   test('10 of one product → 40%, beats the 30% multi-vial', async () => {
-    const { order } = await placeOrder({ items: [bpc(10)], promo_code: 'CHRISTMAS30' })
+    const { order } = await placeOrder({ items: [bpc(10)], promo_code: 'HOLLYJOLLY' })
     expect(order.discount_amount).toBe(280)
   })
   test('BAC water does not count toward a tier but is discounted', async () => {
-    const { order } = await placeOrder({ items: [bpc(4), { slug: 'bac-water-30ml', quantity: 2 }], promo_code: 'CHRISTMAS30' })
+    const { order } = await placeOrder({ items: [bpc(4), { slug: 'bac-water-30ml', quantity: 2 }], promo_code: 'HOLLYJOLLY' })
     // 4 vials + 2 × $30 BAC water = $340 → 30% (not 35%)
     expect(order.discount_amount).toBe(102)
   })
   test('rep code + sale code → one discount, rep still credited', async () => {
-    const { order } = await placeOrder({ items: [bpc(5)], affiliate_code: 'FRIENDS', promo_code: 'CHRISTMAS30' })
+    const { order } = await placeOrder({ items: [bpc(5)], affiliate_code: 'FRIENDS', promo_code: 'HOLLYJOLLY' })
     expect(order.discount_amount).toBe(122.5)
     expect(order.affiliate_code).toBe('FRIENDS')
   })

@@ -16,7 +16,7 @@ export default function CartPage() {
   // checkout; there the customer gets this OR their code, whichever is better.
   const bulk = computeBulkDiscount(cart)
   const bulkByslug = Object.fromEntries(bulk.per_line.map(l => [l.slug, l]))
-  // A live tiered sale (e.g. CHRISTMAS30: 30% / 35% at 5+ vials / 40% at
+  // A live tiered sale (e.g. HOLLYJOLLY: 30% / 35% at 5+ vials / 40% at
   // 10+). Checkout pre-fills the code; when it beats the multi-vial
   // discount, the cart shows the sale instead so the two don't compete here.
   const { offer } = useHolidayOffer()

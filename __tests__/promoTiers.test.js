@@ -2,7 +2,7 @@ import { describe, test, expect } from 'vitest'
 import { normalizeTiers, countSaleVials, promoPctFor, nextPromoTier } from '../lib/promoTiers.js'
 import { parseHolidayOffer } from '../lib/offers.js'
 
-// CHRISTMAS30 (Dec 17–22, 2026): 30% sitewide, 35% at 5+ vials, 40% at 10+.
+// HOLLYJOLLY (Dec 18–22, 2026): 30% sitewide, 35% at 5+ vials, 40% at 10+.
 const BASE = 0.3
 const TIERS = [{ min_vials: 10, pct: 0.4 }, { min_vials: 5, pct: 0.35 }] // stored out of order on purpose
 
@@ -40,7 +40,7 @@ describe('tiered sale code', () => {
   })
 
   test('offer slide carries tiers and the christmas theme', () => {
-    const o = parseHolidayOffer({ headline: '30% off sitewide', code: 'CHRISTMAS30', theme: 'christmas', discount_pct: 0.3, discount_tiers: TIERS },
+    const o = parseHolidayOffer({ headline: '30% off sitewide', code: 'HOLLYJOLLY', theme: 'christmas', discount_pct: 0.3, discount_tiers: TIERS },
       new Date('2026-12-18T12:00:00Z'))
     expect(o.tone).toBe('christmas')
     expect(o.tiers).toEqual([{ minVials: 5, pct: 0.35 }, { minVials: 10, pct: 0.4 }])
