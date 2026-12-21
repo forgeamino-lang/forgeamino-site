@@ -11,7 +11,7 @@ import { sendPaymentConfirmedEmail } from '../../../../../lib/email'
 export const dynamic = 'force-dynamic'
 
 const ALLOWED_PAYMENT  = new Set(['pending', 'paid', 'failed'])
-const ALLOWED_CLAIM    = new Set(['Angela', 'Mark', 'Sean', 'Amy', null, ''])
+const ALLOWED_CLAIM    = new Set(['Angela', 'Mark', 'Sean', 'Amy', 'Dax', null, ''])
 const ALLOWED_FULFIL   = new Set(['pending', 'processing', 'shipped', 'delivered'])
 
 export async function PATCH(request) {
