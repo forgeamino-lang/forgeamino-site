@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { createClient } from '@supabase/supabase-js'
 import { verifyToken, COOKIE_NAME } from '../../../lib/affiliate-auth'
+import { createServerClient } from '../../../lib/supabase'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,10 +28,8 @@ export default async function AffiliateDashboard() {
   const payload = token ? verifyToken(token) : null
   if (!payload) redirect('/affiliates')
 
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_ROLE_KEY
-  )
+  // Uncached reads, so new orders show on the next page load.
+  const supabase = createServerClient()
 
   const [{ data: orders }, { data: affiliate }] = await Promise.all([
     supabase
