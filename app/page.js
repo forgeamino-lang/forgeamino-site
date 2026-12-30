@@ -3,7 +3,8 @@ import Image from 'next/image'
 import { getHolidayOfferRaw, getSiteThemeRaw } from '../lib/siteConfig'
 import { parseSiteTheme } from '../lib/siteTheme'
 import { Snowfall, Ornaments, GiftRibbon } from '../components/ChristmasArt'
-import { buildOffers, parseHolidayOffer } from '../lib/offers'
+import { FirstLightHero, firstLightImage } from '../components/FirstLightArt'
+import { buildOffers, standingOffers, parseHolidayOffer } from '../lib/offers'
 import OffersCarousel from '../components/OffersCarousel'
 import ProductCard from '../components/ProductCard'
 import { getProductBySlug } from '../lib/products'
@@ -24,6 +25,8 @@ const BEST_SELLER_SLUGS = [
   'bpc-157',
 ]
 
+const STANDING = new Set(standingOffers().map(o => o.id))
+
 export const metadata = {
   title: { absolute: 'Forge Amino | High-Quality Research Peptides' },
   description: 'Your source for high-quality research peptides. Every compound independently third-party tested in a US laboratory with verified 99%+ purity and QR-linked COA on each vial.',
@@ -39,8 +42,13 @@ export const metadata = {
 
 export default async function Home() {
   const holiday = parseHolidayOffer(await getHolidayOfferRaw())
-  const christmas = parseSiteTheme(await getSiteThemeRaw()) === 'christmas'
+  const theme = parseSiteTheme(await getSiteThemeRaw())
+  const christmas = theme === 'christmas'
+  const firstLight = theme === 'first-light'
   const offers = buildOffers(holiday)
+  // First light leads with the multi-vial offer (a live sale still goes first).
+  if (firstLight) offers.sort((a, b) => (b.id === 'multi-vial') - (a.id === 'multi-vial'))
+  if (firstLight && holiday) offers.sort((a, b) => STANDING.has(a.id) - STANDING.has(b.id))
   const saleChip = (holiday?.tone === 'harvest' || holiday?.tone === 'christmas') && holiday.code && holiday.pct
     ? `${Math.round(holiday.pct * 100)}% Off · ${holiday.code}` : null
   const bestSellers = BEST_SELLER_SLUGS
@@ -49,7 +57,9 @@ export default async function Home() {
   return (
     <div>
       {/* ── HERO ── */}
-      {christmas ? (
+      {firstLight ? (
+        <FirstLightHero saleChip={saleChip} />
+      ) : christmas ? (
         <section className="relative min-h-[56vh] pb-20 sm:pb-24 flex items-center overflow-hidden bg-[radial-gradient(circle_at_80%_40%,#d01f2e_0,#b3121f_45%,#8c0d18_100%)]">
           <Snowfall />
           <div className="relative z-10 max-w-6xl mx-auto px-5 sm:px-8 pt-12 pb-6 sm:pt-14 sm:pb-4 w-full flex items-center justify-between gap-10">
@@ -155,14 +165,16 @@ export default async function Home() {
       )}
 
       {/* ── OFFERS CAROUSEL (overlaps the bottom of the hero) ── */}
-      <OffersCarousel slides={offers} />
+      <OffersCarousel slides={offers} firstLight={firstLight} />
 
       {/* ── BEST SELLERS ── */}
       {bestSellers.length > 0 && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
           <div className="flex items-end justify-between gap-4 mb-8 pb-4 border-b border-gray-200">
             <div>
-              {christmas ? (
+              {firstLight ? (
+                <h2 className="text-[30px] sm:text-[42px] font-semibold leading-tight tracking-[-0.03em] text-[#0d1b2a]">New year best sellers</h2>
+              ) : christmas ? (
                 <h2 className="font-holiday text-3xl sm:text-4xl font-bold text-[#0f2e1d]">Holiday Best Sellers</h2>
               ) : (
                 <h2 className="text-2xl sm:text-3xl font-black text-[#0d1b2a] uppercase tracking-tight">
@@ -176,7 +188,7 @@ export default async function Home() {
             </div>
             <Link
               href="/shop"
-              className={`shrink-0 text-xs font-bold tracking-widest uppercase ${christmas ? 'text-[#b3121f] hover:text-[#8c0d18]' : 'text-[#2196f3] hover:text-[#1976d2]'}`}
+              className={`shrink-0 text-xs font-bold tracking-widest uppercase ${christmas ? 'text-[#b3121f] hover:text-[#8c0d18]' : firstLight ? 'text-[#0d3f78] hover:text-[#082a52]' : 'text-[#2196f3] hover:text-[#1976d2]'}`}
             >
               View all &rarr;
             </Link>
@@ -188,7 +200,7 @@ export default async function Home() {
                 <ProductCard product={product} />
               </div>
             ) : (
-              <ProductCard key={product.id} product={product} />
+              <ProductCard key={product.id} product={product} dawnImage={firstLight ? firstLightImage(product.slug) : null} />
             ))}
           </div>
         </section>

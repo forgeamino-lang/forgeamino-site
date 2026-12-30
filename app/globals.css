@@ -60,3 +60,11 @@ body.theme-christmas header.sticky { border-bottom: 3px solid #1f5e3a }
 .font-holiday { font-family: 'Playfair Display', Georgia, 'Times New Roman', serif }
 body.theme-christmas .news-popup-head { background: #b3121f }
 body.theme-christmas .news-popup-eyebrow { color: #f6e7c1 }
+
+/* First light New Year site theme (components/FirstLightArt.js, site_config site_theme) */
+@keyframes fl-rise { from { transform: translateY(180px) } to { transform: none } }
+.fl-rise { animation: fl-rise 1.8s cubic-bezier(.16,1,.3,1) both }
+@media (prefers-reduced-motion: reduce) { .fl-rise { animation: none } }
+body.theme-first-light { background: #fff; font-family: 'Outfit', system-ui, sans-serif }
+body.theme-first-light .news-popup-head { background: #0d3f78 }
+body.theme-first-light .news-popup-eyebrow { color: #ffc05c }

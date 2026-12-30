@@ -12,6 +12,11 @@ describe('parseSiteTheme', () => {
     expect(parseSiteTheme(cfg, new Date('2027-01-01T05:59:58Z'))).toBe('christmas')
     expect(parseSiteTheme(cfg, new Date('2027-01-01T05:59:59Z'))).toBeNull()
   })
+  it('supports the New Year first-light theme', () => {
+    const ny = { theme: 'first-light', ends_at: '2027-02-01T05:59:59Z' }
+    expect(parseSiteTheme(ny, new Date('2027-01-15T12:00:00Z'))).toBe('first-light')
+    expect(parseSiteTheme(ny, new Date('2027-02-01T05:59:59Z'))).toBeNull()
+  })
   it('respects active=false, unknown themes and bad JSON', () => {
     expect(parseSiteTheme({ ...cfg, active: false }, new Date('2026-12-15T12:00:00Z'))).toBeNull()
     expect(parseSiteTheme({ theme: 'easter' })).toBeNull()

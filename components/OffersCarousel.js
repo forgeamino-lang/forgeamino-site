@@ -23,7 +23,10 @@ const TONES = {
   christmas: 'from-[#0b2516] via-[#0f2e1d] to-[#1f5e3a]',
 }
 
-export default function OffersCarousel({ slides = [] }) {
+// Tones of the standing offers, which sit flat on the band in First light.
+const STANDING_TONES = new Set(['blue', 'navy', 'sky', 'slate'])
+
+export default function OffersCarousel({ slides = [], firstLight = false }) {
   const [i, setI] = useState(0)
   const [paused, setPaused] = useState(false)
   const [reduced, setReduced] = useState(false)
@@ -61,7 +64,7 @@ export default function OffersCarousel({ slides = [] }) {
     <section
       aria-roledescription="carousel"
       aria-label="Current offers"
-      className="relative z-10 -mt-16 sm:-mt-20 pb-8 sm:pb-12"
+      className={firstLight ? 'relative z-10 bg-[#0d3f78] pb-7 sm:pb-9' : 'relative z-10 -mt-16 sm:-mt-20 pb-8 sm:pb-12'}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -72,7 +75,7 @@ export default function OffersCarousel({ slides = [] }) {
           <TurkeyPeek className="absolute z-0 left-10 sm:left-28 -top-[40px] sm:-top-[52px] w-[88px] h-[48px] sm:w-[120px] sm:h-[66px]" />
         )}
         <div
-          className="relative z-10 overflow-hidden rounded-2xl shadow-[0_10px_30px_-12px_rgba(13,27,42,0.45)]"
+          className={`relative z-10 overflow-hidden ${firstLight ? '' : 'rounded-2xl shadow-[0_10px_30px_-12px_rgba(13,27,42,0.45)]'}`}
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
         >
@@ -87,14 +90,14 @@ export default function OffersCarousel({ slides = [] }) {
                 aria-roledescription="slide"
                 aria-label={`${k + 1} of ${n}: ${s.headline}`}
                 aria-hidden={k !== i}
-                className={`relative w-full shrink-0 bg-gradient-to-br ${TONES[s.tone] || TONES.navy} text-white`}
+                className={`relative w-full shrink-0 ${firstLight && STANDING_TONES.has(s.tone) ? 'bg-[#0d3f78]' : `bg-gradient-to-br ${TONES[s.tone] || TONES.navy}`} text-white`}
               >
                 {s.tone === 'harvest' ? <HarvestSlide s={s} active={k === i} /> : (<>
                 {s.tone === 'halloween' && <HalloweenSlideArt />}
                 {s.tone === 'christmas' && <Snowfall count={22} />}
                 <div className="relative px-6 sm:px-20 py-9 sm:py-12 min-h-[230px] sm:min-h-[250px] flex flex-col justify-center gap-3 max-w-3xl">
                   <p className="text-[11px] sm:text-xs font-bold tracking-[0.2em] uppercase text-white/80">{s.eyebrow}</p>
-                  <h2 className={`text-2xl sm:text-4xl leading-tight tracking-tight [text-wrap:balance] ${s.tone === 'christmas' ? 'font-holiday font-bold text-[#f6e7c1]' : 'font-black'}`}>{s.headline}</h2>
+                  <h2 className={`text-2xl sm:text-4xl leading-tight tracking-tight [text-wrap:balance] ${s.tone === 'christmas' ? 'font-holiday font-bold text-[#f6e7c1]' : firstLight ? 'font-semibold' : 'font-black'}`}>{s.headline}</h2>
                   {s.tiers?.length > 0 && s.pct && (
                     <div className="flex flex-wrap gap-2">
                       {[{ minVials: 0, pct: s.pct }, ...s.tiers].map(t => (
@@ -115,7 +118,7 @@ export default function OffersCarousel({ slides = [] }) {
                     <Link
                       href={s.cta.href}
                       tabIndex={k === i ? 0 : -1}
-                      className="inline-block bg-white text-[#0d1b2a] hover:bg-[#e3f2fd] font-bold text-xs sm:text-sm tracking-widest uppercase px-6 py-3 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                      className={`inline-block ${firstLight ? 'bg-[#ffb45c] hover:bg-[#ffc67f]' : 'bg-white hover:bg-[#e3f2fd]'} text-[#0d1b2a] font-bold text-xs sm:text-sm tracking-widest uppercase px-6 py-3 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`}
                     >
                       {s.cta.label}
                     </Link>
@@ -161,7 +164,7 @@ export default function OffersCarousel({ slides = [] }) {
                 aria-selected={k === i}
                 aria-label={`Show offer ${k + 1}: ${s.eyebrow}`}
                 onClick={() => go(k)}
-                className={`h-2 rounded-full transition-all ${k === i ? 'w-6 bg-[#1e88e5]' : 'w-2 bg-[#b9c7d8] hover:bg-[#8fa6c0]'}`}
+                className={`h-2 rounded-full transition-all ${k === i ? (firstLight ? 'w-6 bg-[#ffb45c]' : 'w-6 bg-[#1e88e5]') : (firstLight ? 'w-2 bg-white/40 hover:bg-white/70' : 'w-2 bg-[#b9c7d8] hover:bg-[#8fa6c0]')}`}
               />
             ))}
           </div>

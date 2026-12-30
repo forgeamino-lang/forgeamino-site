@@ -8,7 +8,7 @@ import toast from 'react-hot-toast'
 import useHolidayOffer from './useHolidayOffer'
 import { salePrice } from '../lib/offers'
 
-export default function ProductCard({ product }) {
+export default function ProductCard({ product, dawnImage = null }) {
   const { addItem } = useCart()
   const { offer } = useHolidayOffer()
 
@@ -39,8 +39,19 @@ export default function ProductCard({ product }) {
     <Link href={`/shop/p/${product.slug}`} className="group block">
       <div className="flex flex-col h-full">
         {/* Image container — fixed height for consistent grid alignment */}
-        <div className="relative bg-gray-50 rounded-lg h-[160px] sm:h-[220px] md:h-[280px]">
-          {product.image ? (
+        <div className={`relative h-[160px] sm:h-[220px] md:h-[280px] ${dawnImage ? 'bg-[#dff1fc] rounded-2xl overflow-hidden' : 'bg-gray-50 rounded-lg'}`}>
+          {dawnImage && (
+            <div className="absolute left-1/2 -translate-x-1/2 top-1/2 w-[72%] aspect-square rounded-full bg-[#ffc77a]" aria-hidden="true" />
+          )}
+          {dawnImage ? (
+            <Image
+              src={dawnImage}
+              alt={product.name}
+              fill
+              className="object-contain py-3 sm:py-5"
+              sizes="(max-width: 768px) 50vw, 200px"
+            />
+          ) : product.image ? (
             <Image
               src={product.image}
               alt={product.name}

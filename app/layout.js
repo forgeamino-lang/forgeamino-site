@@ -11,6 +11,7 @@ import HolidayBanner from '../components/HolidayBanner'
 import NewsletterPopup from '../components/NewsletterPopup'
 import NewsletterSignup from '../components/NewsletterSignup'
 import { ChristmasLights, ChristmasShippingBar } from '../components/ChristmasArt'
+import { FirstLightShippingBar, FirstLightFooterStrip } from '../components/FirstLightArt'
 import { getSiteThemeRaw } from '../lib/siteConfig'
 import { parseSiteTheme } from '../lib/siteTheme'
 import Script from 'next/script'
@@ -134,7 +135,9 @@ const TRYBE_PIXEL_SNIPPET = `
 export const revalidate = 60
 
 export default async function RootLayout({ children }) {
-  const christmas = parseSiteTheme(await getSiteThemeRaw()) === 'christmas'
+  const theme = parseSiteTheme(await getSiteThemeRaw())
+  const christmas = theme === 'christmas'
+  const firstLight = theme === 'first-light'
   return (
     <ClerkProvider>
       <html lang="en">
@@ -156,25 +159,29 @@ export default async function RootLayout({ children }) {
           <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ORG_JSON_LD) }} />
           {/* Trybe Attribution Pixel (Custom Domain) */}
           <script dangerouslySetInnerHTML={{ __html: TRYBE_PIXEL_SNIPPET }} />
-          {christmas && (
+          {(christmas || firstLight) && (
             <>
               <link rel="preconnect" href="https://fonts.googleapis.com" />
               <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-              <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap" />
+              <link rel="stylesheet" href={christmas
+                ? 'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap'
+                : 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap'} />
             </>
           )}
         </head>
-        <body className={christmas ? 'theme-christmas' : undefined}>
+        <body className={theme ? `theme-${theme}` : undefined}>
           <AgeGate />
           <AffiliateTracker />
 <CartProvider>
             {christmas && <ChristmasLights />}
             {christmas && <ChristmasShippingBar />}
+            {firstLight && <FirstLightShippingBar />}
             <HolidayBanner />
             <Header />
             <main className="min-h-screen">
               {children}
             </main>
+            {firstLight && <FirstLightFooterStrip />}
             <footer className={`${christmas ? 'bg-[#0f2e1d]' : 'bg-[#0d1b2a]'} text-white py-12`}>
               <div className="max-w-4xl mx-auto px-6 text-center">
                 {christmas && (
